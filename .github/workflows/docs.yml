@@ -3,8 +3,10 @@ name: Docs
 # Builds the documentation site on every pull request, failing on a link to a page that does not
 # exist, and publishes it to GitHub Pages on every push to main or docs.
 #
-# The docs branch shows documentation on the site before it is merged into main. The site always shows
-# the most recent push to either branch, so a push to main replaces what the docs branch published.
+# The docs branch shows documentation on the site before it is merged into main. The site shows
+# the last build that passed on either branch, so a push to main replaces what the docs branch published.
+# A new push also replaces one still waiting to build, so if the new one fails, neither is published
+# until the next push.
 
 on:
   pull_request:
