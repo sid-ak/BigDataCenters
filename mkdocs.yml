@@ -1,7 +1,8 @@
 # Settings for the documentation site, which is built with Zensical.
 #
 # Only files in docs/ are published. A page links to another page with a relative path, and to a file
-# elsewhere in the repository with its full GitHub address.
+# elsewhere in the repository with its full GitHub address. The page list is built from the files in
+# docs/, so adding a page needs no change here.
 
 site_name: Big Data Centers
 site_description: Do data centers help or hurt the U.S. counties they open in?
@@ -38,6 +39,3 @@ markdown_extensions:
   - toc:
       permalink: true
   - pymdownx.superfences
-
-nav:
-  - Overview: index.md

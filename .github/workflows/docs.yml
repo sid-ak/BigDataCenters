@@ -1,22 +1,28 @@
 name: Docs
 
 # Builds the documentation site on every pull request, failing on a link to a page that does not
-# exist, and publishes it to GitHub Pages on every push to main.
+# exist, and publishes it to GitHub Pages on every push to main or preview.
+#
+# The preview branch shows documentation on the site before it is merged into main. The site shows the
+# last build that passed on either branch, so a push to main replaces what the preview branch
+# published. A new push also replaces one still waiting to build, so if the new one fails, neither is
+# published until the next push.
 
 on:
   pull_request:
     # `ready_for_review` is not a default type: it is what runs the build once a draft is marked ready.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
+    branches: [main, preview]
 
-# Runs on main share one group and wait for each other, which makes it unlikely that two quick merges
-# publish out of order. GitHub does not guarantee the order of runs that start waiting at almost the
-# same moment, and the next merge corrects the site if that happens. The group covers the whole
-# workflow, not only the deploy job, because the older build could otherwise finish last. Each pull
-# request has its own group, where a new push replaces the build still running for the previous one.
+# Both branches publish to the same address, so they share one group and wait for each other. This
+# makes it unlikely that two quick pushes publish out of order. GitHub does not guarantee the order of
+# runs that start waiting at almost the same moment, and the next push corrects the site if that
+# happens. The group covers the whole workflow, not only the deploy job, because the older build could
+# otherwise finish last. Each pull request has its own group, where a new push replaces the build still
+# running for the previous one.
 concurrency:
-  group: docs-${{ github.ref }}
+  group: docs-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -45,7 +51,8 @@ jobs:
           path: site/
 
   deploy:
-    # Runs only on a push to main, after the build passed, so it never runs for a pull request.
+    # Runs only on a push to main or preview, after the build passed, so it never runs for a pull
+    # request. The github-pages environment has to allow both branches.
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
