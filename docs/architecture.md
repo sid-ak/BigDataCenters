@@ -6,7 +6,7 @@ This page follows the data from four public sources to one table that holds ever
 
 The [comparison this project makes](index.md#approach) needs jobs, wages, population, and data center openings side by side, for the same places and the same months. The sources do not provide that. Each one uses its own file format, its own way of naming counties, and its own schedule. The pipeline exists to remove those differences.
 
-Four goals shape the design:
+These goals shape the design:
 
 - One row per county and month. Every later question is asked of the same table.
 - Repeatable results. Downloads are never edited, so every table can be rebuilt from them.
@@ -80,7 +80,10 @@ The results are read in two ways:
 
 ## Where Each Step Runs
 
-All data stays in Amazon S3. Some steps are light enough to run on a laptop, but they read from S3 and write back to it, and save no data files on the laptop. The one exception is the small file of opening dates and sizes, which is edited in the repository and copied to S3.
+All data stays in Amazon S3. Some steps are light enough to run on a laptop, but they read from S3 and write back to it, and save no data files on the laptop. Two small sets of files are kept in the repository instead:
+
+- The opening dates and sizes, which are edited there and copied to S3.
+- The charts and summary tables made by the notebook.
 
 | Step | Runs on | How it reaches the data |
 |---|---|---|
