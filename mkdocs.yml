@@ -1,22 +1,17 @@
 # Settings for the documentation site, which is built with Zensical.
 #
-# The site is built from the repository root, so a relative link between Markdown files works the
-# same way on GitHub and on the site.
+# Only files in docs/ are published. A page links to another page with a relative path, and to a file
+# elsewhere in the repository with its full GitHub address.
 
 site_name: Big Data Centers
 site_description: Do data centers help or hurt the U.S. counties they open in?
 site_url: https://sid-ak.github.io/BigDataCenters/
 repo_url: https://github.com/sid-ak/BigDataCenters
 repo_name: sid-ak/BigDataCenters
-edit_uri: edit/main/
+edit_uri: edit/main/docs/
 
-docs_dir: .
+docs_dir: docs
 site_dir: site
-
-# Not published: the build output itself, and downloaded data. Hidden folders are skipped by default.
-exclude_docs: |
-  /site/
-  /data/
 
 theme:
   name: material
@@ -45,4 +40,4 @@ markdown_extensions:
   - pymdownx.superfences
 
 nav:
-  - Overview: README.md
+  - Overview: index.md
