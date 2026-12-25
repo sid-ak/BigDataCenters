@@ -11,13 +11,14 @@ Four goals shape the design:
 - One row per county and month. Every later question is asked of the same table.
 - Repeatable results. Downloads are never edited, so every table can be rebuilt from them.
 - Honest gaps. A value that a source withholds stays empty and is never recorded as zero.
-- Low cost. The whole pipeline runs on a laptop, and the AWS version has fixed spending limits.
+- One copy of the data. Everything is stored in Amazon S3, and no data is kept on a laptop.
+- Low cost. AWS work has fixed spending limits.
 
 ## Pipeline
 
-The data moves through a series of folders called zones. Each step reads from one zone and writes to a later one, so any step can be rerun without repeating the steps before it.
+The data moves through a series of folders in Amazon S3 called zones. Each step reads from one zone and writes to a later one, so any step can be rerun without repeating the steps before it.
 
-![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with researched opening dates and sizes into the curated zone, which feeds quality checks, SQL queries, and a notebook.](assets/architecture.svg)
+![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with researched opening dates and sizes into the curated zone, which feeds quality checks, SQL queries, and a notebook. All four zones are in Amazon S3.](assets/architecture.svg)
 
 ### Sources
 
@@ -75,24 +76,29 @@ The finished table is tested before it is used. The checks cover duplicate rows,
 The results are read in two ways:
 
 - A notebook draws the first maps and charts from the curated tables.
-- Amazon Athena runs SQL directly on the files in cloud storage, with no database server to maintain. It covers the curated tables and the cleaned QCEW data.
+- Amazon Athena runs SQL directly on the files in S3, with no database server to maintain. It covers the curated tables and the cleaned QCEW data.
 
-## Run Modes
+## Where Each Step Runs
 
-The same code runs in two places, chosen by one setting:
+All data stays in Amazon S3. Some steps are light enough to run on a laptop, but they read from S3 and write back to it, and save no data files on the laptop. The one exception is the small file of opening dates and sizes, which is edited in the repository and copied to S3.
 
-| | Local | AWS |
+| Step | Runs on | How it reaches the data |
 |---|---|---|
-| Storage | A `data/` folder | Amazon S3 |
-| Spark | On the laptop | AWS Glue, which runs Spark jobs without servers to manage |
-| SQL | DuckDB, a small database engine used by the checks and the notebook | Amazon Athena |
+| Ingest | Laptop | Passes each download straight to S3 in small pieces |
+| Stage | Laptop | Reads each ZIP file from S3 and writes the smaller files back, in small pieces |
+| Clean and build | AWS Glue, which runs Spark jobs without servers to manage | Reads and writes S3 directly |
+| County boundary steps, part of clean | Laptop | Loads the small boundary and facility files into memory |
+| Check and notebook | Laptop | Queries the files on S3 with DuckDB, a small database engine |
+| SQL queries | Amazon Athena | Reads S3 directly |
 
-Ingest, stage, and the two steps that use county boundaries always run locally, and their results are uploaded. The quality checks also run locally, on a downloaded copy of the AWS results. A full run produces the same number of rows in both modes.
+Automated tests are the only place Spark runs on a laptop. They use a few rows written into the tests, not the real data. A job has to pass its tests before it can run on AWS.
 
-AWS costs money, so its limits are written in one file, `config/guardrails.yaml`, and the scripts read them from there. A job has to pass locally before it can run on AWS.
+AWS costs money, so its limits are written in one file, `config/guardrails.yaml`, and the scripts read them from there.
 
 ## Current Limits
 
+- The existing code still saves data on the laptop before uploading it. It has to be changed to work as described here.
+- The AWS account is on a free plan that ends on May 18, 2027, or earlier if its credits run out. The account then closes, so the data has to be copied elsewhere or the plan upgraded before that.
 - No opening dates or sizes have been researched yet. No county is marked as treated, so the comparison cannot be made.
 - Electricity, water, air quality, and tax data are not included.
 - The effect of a data center is not estimated yet. The notebook only describes the data.
@@ -103,7 +109,7 @@ AWS costs money, so its limits are written in one file, `config/guardrails.yaml`
 
 ## Directory Layout
 
-The tree shows the layout of the complete project. The [project status](index.md#status) says which parts are in the repository so far.
+The tree shows the layout of the complete project. It has no data folder, because the data is in S3. The [project status](index.md#status) says which parts are in the repository so far.
 
 ```text
 BigDataCenters/
@@ -120,9 +126,9 @@ BigDataCenters/
 │   ├── settings.yaml             # study period, sources, and industry codes
 │   └── guardrails.yaml           # AWS cost and safety limits
 ├── src/dc_impact/                # the pipeline
-│   ├── config.py                 # reads the settings and picks the run mode
-│   ├── io.py                     # finds each zone, locally or on S3
-│   ├── spark.py                  # starts Spark for either run mode
+│   ├── config.py                 # reads the settings
+│   ├── io.py                     # finds each zone on S3
+│   ├── spark.py                  # starts Spark on AWS Glue or in tests
 │   ├── keys.py                   # county code and month rules
 │   ├── states.py                 # list of states and regions
 │   ├── cli.py                    # options shared by every job
@@ -140,10 +146,5 @@ BigDataCenters/
 │   └── iam/                      # AWS permission policies
 ├── notebooks/                    # first look at the finished table
 ├── reports/                      # figures and tables made by the notebook
-├── tests/                        # automated tests
-└── data/                         # the zones in local mode, never committed
-    ├── raw/
-    ├── staged/
-    ├── clean/
-    └── curated/
+└── tests/                        # automated tests, with small made-up samples
 ```
