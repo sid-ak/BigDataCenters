@@ -32,4 +32,4 @@ The main limitation is electricity. Prices are published by state and by utility
 
 ## Status
 
-The project is being published in this repository one part at a time. The documentation site is in place. The data pipeline follows, and no results are available yet.
+The project is being published in this repository one part at a time. The documentation site is in place, and the [architecture](architecture.md) describes the pipeline that follows. No results are available yet.
