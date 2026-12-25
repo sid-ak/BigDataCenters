@@ -17,14 +17,14 @@ Four goals shape the design:
 
 The data moves through a series of folders called zones. Each step reads from one zone and writes to a later one, so any step can be rerun without repeating the steps before it.
 
-![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with researched opening dates into the curated zone, which feeds quality checks, SQL queries, and a notebook.](assets/architecture.svg)
+![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with researched opening dates and sizes into the curated zone, which feeds quality checks, SQL queries, and a notebook.](assets/architecture.svg)
 
 ### Sources
 
 | Source | What it provides | Published for |
 |---|---|---|
 | Census TIGER | County boundaries | 2020 county definitions |
-| Census ACS (American Community Survey) | Population, household income, home value, housing units | Each county and year, as an average over the five years ending then |
+| Census ACS (American Community Survey) | Population, median household income, median home value, housing units | Each county and year, estimated from the five years of responses ending then |
 | PeeringDB | Data center names, operators, and coordinates | Each facility, as listed today |
 | BLS QCEW (Quarterly Census of Employment and Wages) | Jobs, wages, and number of workplaces, by industry | Each county, with jobs by month and wages by quarter |
 
@@ -132,7 +132,7 @@ BigDataCenters/
 │   ├── quality/                  # checks on the finished table
 │   └── analysis/                 # chart and table code used by the notebook
 ├── reference/
-│   └── data_center_openings.csv  # opening dates researched by hand
+│   └── data_center_openings.csv  # opening dates and sizes, by hand
 ├── athena/
 │   ├── ddl/                      # table definitions
 │   └── queries/                  # saved SQL queries

@@ -71,8 +71,8 @@
   <text class="name" x="242" y="425">curated</text>
   <text class="note" x="242" y="443">One row per county and month, plus supporting tables</text>
   <rect class="hand" x="505" y="404" width="150" height="50" rx="8"/>
-  <text class="name" x="580" y="425">Opening dates</text>
-  <text class="note" x="580" y="443">Researched by hand</text>
+  <text class="name" x="580" y="425">Dates and sizes</text>
+  <text class="note" x="580" y="443">Openings, by hand</text>
   <path class="arrow" d="M505 429H462"/>
 
   <!-- Check and query -->
