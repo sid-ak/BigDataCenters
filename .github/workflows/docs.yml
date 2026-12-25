@@ -10,6 +10,14 @@ on:
   push:
     branches: [main]
 
+# Runs on main share one group and wait for each other, so two quick merges cannot publish out of
+# order and leave the older site live. The group covers the whole workflow, not only the deploy job,
+# because the older build could otherwise finish last. Each pull request has its own group, where a
+# new push replaces the build still running for the previous one.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     # Draft pull requests run no CI. A job skipped this way reports success, which is harmless
