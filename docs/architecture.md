@@ -24,7 +24,7 @@ The data moves through a series of folders called zones. Each step reads from on
 | Source | What it provides | Published for |
 |---|---|---|
 | Census TIGER | County boundaries | 2020 county definitions |
-| Census ACS (American Community Survey) | Population, household income, home value, housing units | Each county and year |
+| Census ACS (American Community Survey) | Population, household income, home value, housing units | Each county and year, as an average over the five years ending then |
 | PeeringDB | Data center names, operators, and coordinates | Each facility, as listed today |
 | BLS QCEW (Quarterly Census of Employment and Wages) | Jobs, wages, and number of workplaces, by industry | Each county, with jobs by month and wages by quarter |
 
@@ -66,7 +66,7 @@ The clean tables are combined into four tables in the `curated` zone:
 
 A county counts as treated when a large data center opened there during the study period. Large means at least 20 megawatts, or run by one of the very large cloud operators, known as hyperscalers.
 
-PeeringDB does not record opening dates. They have to be researched one facility at a time and entered in `reference/data_center_openings.csv`, with a source for each. Running the pipeline again never overwrites them.
+PeeringDB does not record opening dates, size in megawatts, or whether the operator is a hyperscaler. These have to be researched one facility at a time and entered in `reference/data_center_openings.csv`, with a source for each. Running the pipeline again never overwrites them.
 
 ### Check and Query
 
@@ -93,12 +93,12 @@ AWS costs money, so its limits are written in one file, `config/guardrails.yaml`
 
 ## Current Limits
 
-- No opening dates have been researched yet. No county is marked as treated, so the comparison cannot be made.
+- No opening dates or sizes have been researched yet. No county is marked as treated, so the comparison cannot be made.
 - Electricity, water, air quality, and tax data are not included.
 - The effect of a data center is not estimated yet. The notebook only describes the data.
 - QCEW moved to revised industry codes in 2022. National employment in data processing and hosting, the category that covers data centers, steps up 7.8% that January, so figures before and after are not directly comparable.
 - Connecticut replaced its counties with planning regions. Its figures are empty from 2022 for population and income, and from 2024 for jobs.
-- Two Alaska counties were created by a split in 2019, so their figures are empty before then.
+- Two Alaska counties were created by a split in 2019, and the sources report them separately only from 2020. Their figures are empty through 2019.
 - The expected jobs figures used by the checks have not yet been confirmed by hand on the BLS website.
 
 ## Directory Layout
