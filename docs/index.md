@@ -15,6 +15,17 @@ Prices, jobs, and wages change everywhere over time, so a change after an openin
 
 Suppose electricity prices rose 9% in counties with a new data center and 5% in similar counties without one. The estimated effect is the 4 percentage points between them.
 
+## Why Counties?
+
+The effect of a data center is local, so the area being compared has to be small enough to show it and large enough to have data. Counties meet both needs better than the alternatives:
+
+- States are too large. One data center barely moves the figures for millions of people.
+- Cities are too inconsistent. Their boundaries differ between datasets, and many data centers are built on land outside any city.
+- Counties are covered by the main public sources. Jobs, wages, population, and income are all published for them.
+- Counties are easy to match. Each one has a standard five-digit code, called a FIPS code, that identifies the same place in every dataset.
+
+The main limitation is electricity. Prices are published by state and by utility, not by county, so a county's price has to be estimated from the utilities that serve it.
+
 ## Status
 
 The project is being published in this repository one part at a time. The documentation site is in place. The data pipeline follows, and no results are available yet.
