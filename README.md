@@ -1,6 +1,6 @@
 # Big Data Centers: Do They Help or Hurt?
 
-When a large data center opens in a U.S. county, does the county end up better or worse off? This project answers the question from public data. Its data pipeline and analysis are being published in this repository one part at a time.
+When a large data center opens in a U.S. county, does the county end up better or worse off? This project sets out to answer that from public data.
 
 The project is documented at [sid-ak.github.io/BigDataCenters](https://sid-ak.github.io/BigDataCenters/), starting with the [overview](docs/index.md) of the question, the method, and the current status.
 
