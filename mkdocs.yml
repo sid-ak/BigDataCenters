@@ -1,0 +1,48 @@
+# Settings for the documentation site, which is built with Zensical.
+#
+# The site is built from the repository root, so a relative link between Markdown files works the
+# same way on GitHub and on the site.
+
+site_name: Big Data Centers
+site_description: Do data centers help or hurt the U.S. counties they open in?
+site_url: https://sid-ak.github.io/BigDataCenters/
+repo_url: https://github.com/sid-ak/BigDataCenters
+repo_name: sid-ak/BigDataCenters
+edit_uri: edit/main/
+
+docs_dir: .
+site_dir: site
+
+# Not published: the build output itself, and downloaded data. Hidden folders are skipped by default.
+exclude_docs: |
+  /site/
+  /data/
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.superfences
+
+nav:
+  - Overview: README.md

@@ -1,0 +1,14 @@
+# Secrets and local data
+.env
+data/
+
+# Python
+.venv/
+__pycache__/
+
+# Documentation site: build output and cache
+site/
+.cache/
+
+# macOS
+.DS_Store

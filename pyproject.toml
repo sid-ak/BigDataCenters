@@ -1,0 +1,17 @@
+[project]
+name = "big-data-centers"
+version = "0.1.0"
+description = "Do data centers help or hurt the U.S. counties they open in?"
+readme = "README.md"
+requires-python = "==3.11.*"
+dependencies = []
+
+[dependency-groups]
+docs = [
+    "zensical>=0.1.8",
+]
+
+[tool.uv]
+# There is no Python code to install yet, only tools to run.
+package = false
+default-groups = ["docs"]
