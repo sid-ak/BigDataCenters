@@ -13,7 +13,7 @@ The comparison depends on knowing when each data center opened. PeeringDB lists 
 - Record a source and a confidence level for each date, along with the size and the kind of operator where known.
 - Start with the largest operators, because only large data centers count in the comparison.
 - Leave a date empty when no source states it. Dates are never guessed.
-- Let the pipeline add new data centers to the file, but never change a row that is already there.
+- Let the step that matches data centers to counties add new ones to the file in the repository, but never change a row that is already there. The copy in S3 is only ever made from that file.
 
 ## Consequences
 
