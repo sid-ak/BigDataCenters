@@ -22,4 +22,4 @@ The data no longer fits comfortably on the laptop. Two copies also raise the que
 - Working on the data needs an internet connection and an AWS sign-in.
 - The code for downloads, staging, county boundaries, quality checks, and the notebook has to change, because it was written to use local files.
 - Problems that appear only at full size are found on AWS, where runs cost money. The limits in [ADR 2](0002-spark-on-aws-glue.md) bound that cost.
-- Losing the S3 copy would lose everything except what can be downloaded or researched again, so a backup has to be arranged separately.
+- Losing the S3 copy would mean downloading the sources and running the whole pipeline again, and a source may have changed or removed its files by then. A backup has to be arranged separately. The researched opening dates are safe, because they are kept in the repository.
