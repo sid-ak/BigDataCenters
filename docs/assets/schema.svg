@@ -1,0 +1,45 @@
+<svg viewBox="0 0 680 330" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>Curated tables</title>
+  <desc>The other three curated tables each link to dim_county through county_fips.</desc>
+  <defs>
+    <style>
+      text { font-family: system-ui, -apple-system, sans-serif; }
+      .name { font-size: 14px; font-weight: 600; fill: #1f2933; text-anchor: middle; }
+      .note { font-size: 12px; fill: #52606d; text-anchor: middle; }
+      .link { font-size: 12px; font-weight: 600; fill: #1c5cab; }
+      .table { fill: #dceafa; stroke: #1c5cab; }
+      .main { fill: #e1f5ee; stroke: #0f6e56; }
+      .line { stroke: #666; stroke-width: 1.25; fill: none; }
+    </style>
+  </defs>
+
+  <!-- A solid background keeps the text readable when the site is in dark mode. -->
+  <rect width="680" height="330" rx="8" fill="#ffffff"/>
+
+  <rect class="table" x="235" y="24" width="210" height="84" rx="8"/>
+  <text class="name" x="340" y="50">dim_county</text>
+  <text class="note" x="340" y="70">One row per county</text>
+  <text class="note" x="340" y="90">Key: county_fips</text>
+
+  <path class="line" d="M340 108V200"/>
+  <path class="line" d="M125 200V154H555V200"/>
+  <text class="link" x="350" y="136">county_fips</text>
+
+  <rect class="table" x="25" y="200" width="200" height="104" rx="8"/>
+  <text class="name" x="125" y="226">dim_data_center</text>
+  <text class="note" x="125" y="246">One row per data center</text>
+  <text class="note" x="125" y="266">Key: facility_key</text>
+  <text class="note" x="125" y="286">Many per county, or none</text>
+
+  <rect class="table" x="240" y="200" width="200" height="104" rx="8"/>
+  <text class="name" x="340" y="226">county_treatment</text>
+  <text class="note" x="340" y="246">One row per county</text>
+  <text class="note" x="340" y="266">Key: county_fips</text>
+  <text class="note" x="340" y="286">One per county</text>
+
+  <rect class="main" x="455" y="200" width="200" height="104" rx="8"/>
+  <text class="name" x="555" y="226">county_month_panel</text>
+  <text class="note" x="555" y="246">One row per county and month</text>
+  <text class="note" x="555" y="266">Key: county_fips, month</text>
+  <text class="note" x="555" y="286">132 per county</text>
+</svg>
