@@ -63,14 +63,7 @@ Two sources need more than reformatting:
 
 ### Build
 
-The clean tables are combined into four tables in the `curated` zone:
-
-| Table | One row for each | Contents |
-|---|---|---|
-| `dim_county` | County | Name, state, region, land area, and its 2014 population and income |
-| `dim_data_center` | Data center | Location, operator, size, and opening date where known |
-| `county_treatment` | County | Whether and when its first large data center opened |
-| `county_month_panel` | County and month | Jobs, wages, population, income, home value, and whether a large data center has opened |
+The clean tables are combined into four linked tables in the `curated` zone, described under [Schema](#schema).
 
 `county_month_panel` is the main output. It has 414,876 rows, which is 3,143 counties times 132 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
 
@@ -93,103 +86,24 @@ The four curated tables are linked by `county_fips`, the five-digit county code.
 
 ![The tables dim_data_center, county_treatment, and county_month_panel each link to dim_county through county_fips.](assets/schema.svg)
 
-An empty value always means that the figure is unknown, withheld, or does not apply. It never means zero.
+| Table | What it describes |
+|---|---|
+| `dim_county` | Each county: its name, state, region, land area, and starting population and income |
+| `dim_data_center` | Each data center: its location, operator, size, and opening date |
+| `county_treatment` | Whether and when each county got its first large data center |
+| `county_month_panel` | Each county in each month, with everything needed for the comparison |
 
-### `county_month_panel`
+The columns of `county_month_panel` fall into four groups:
 
-The main table, with one row per county and month. Its files are split by `year`, so a query for one year reads only that year.
+- Place and time: the county and the month.
+- Data center openings: whether the county has a large data center yet, and how many months before or after its opening the row is.
+- Outcomes: jobs, wages, and workplaces, for all industries and for the ones closest to data centers.
+- Background: population, income, and home value, used to find similar counties.
 
-| Column | Type | Meaning |
-|---|---|---|
-| `county_fips` | string | County code |
-| `month` | date | First day of the month |
-| `year` | int | Year of the month |
-| `state_fips` | string | Two-digit state code |
-| `treated` | boolean | Whether a large data center opened in the county during the study period |
-| `first_open_month` | date | Month of the first such opening, empty if there was none during the study period |
-| `event_time_months` | int | Months since that opening, negative before it |
-| `post` | boolean | True from the opening month onward |
-| `n_dc_open` | bigint | Data centers of any size with a known opening date that had opened by that month |
-| `emp_total` | int | Jobs in all industries |
-| `emp_518210` | int | Private jobs in data processing and hosting |
-| `emp_construction` | int | Private jobs in nonresidential building and in power and communication line construction |
-| `avg_wkly_wage_total` | int | Average weekly wage in dollars, all industries |
-| `avg_wkly_wage_518210` | int | Average weekly wage in dollars, private data processing and hosting |
-| `estabs_518210` | int | Private workplaces in data processing and hosting |
-| `population` | bigint | Population |
-| `median_hh_income` | double | Median household income in dollars |
-| `median_home_value` | double | Median home value in dollars |
-| `population_freq`, `median_hh_income_freq`, `median_home_value_freq` | string | How often the figure is published, always `annual` |
-| `panel_build_ts` | timestamp | When the table was built |
+Two rules explain the values:
 
-The number 518210 is the industry code for data processing and hosting.
-
-Not every figure is monthly at its source. Wages and workplaces are published by quarter, and population, income, and home value by year. Each of those values is repeated for every month it covers.
-
-### `dim_county`
-
-One row per county.
-
-| Column | Type | Meaning |
-|---|---|---|
-| `county_fips` | string | County code |
-| `state_fips` | string | Two-digit state code |
-| `state_abbr` | string | State abbreviation |
-| `county_name` | string | County name |
-| `land_area_sqmi` | double | Land area in square miles |
-| `centroid_lat`, `centroid_lon` | double | Coordinates of the county's center |
-| `census_region`, `census_division` | string | Census grouping of states |
-| `pop_2014` | bigint | Population in 2014 |
-| `median_hh_income_2014` | double | Median household income in 2014, in dollars |
-
-### `dim_data_center`
-
-One row per data center. The opening and size columns are empty until someone researches them.
-
-| Column | Type | Meaning |
-|---|---|---|
-| `facility_key` | string | Identifier, made from the PeeringDB number |
-| `name` | string | Facility name |
-| `operator` | string | Company that runs it |
-| `county_fips` | string | County it is in, empty if it could not be placed in one |
-| `latitude`, `longitude` | double | Coordinates |
-| `open_date` | date | Opening date |
-| `open_month` | date | First day of the opening month |
-| `open_date_precision` | string | Whether the source gives a `day`, `month`, or `year` |
-| `size_mw` | double | Power capacity in megawatts |
-| `hyperscale` | boolean | Whether it belongs to a very large cloud operator, false until researched |
-| `confidence` | string | How reliable the opening date is: `high`, `medium`, `low`, or `none` without a date |
-| `source` | string | Where the facility record comes from, always `peeringdb` |
-
-### `county_treatment`
-
-One row per county, summarizing its data centers.
-
-| Column | Type | Meaning |
-|---|---|---|
-| `county_fips` | string | County code |
-| `treated` | boolean | Whether a large data center opened during the study period |
-| `first_open_month` | date | Month of the first such opening, empty if there was none during the study period |
-| `n_facilities_by_end` | bigint | Number of data centers PeeringDB lists in the county today. Despite the name, it is not a count at the end of the study period |
-| `total_known_mw` | double | Combined size of those with a known size, in megawatts |
-
-### `qcew`
-
-The cleaned jobs data, with every industry. It is in the `clean` zone and has about 367 million rows. It has one row per county, month, industry, and type of owner, and its files are split by `year`.
-
-| Column | Type | Meaning |
-|---|---|---|
-| `county_fips` | string | County code |
-| `month` | date | First day of the month |
-| `year` | int | Year of the month |
-| `own_code` | int | Type of owner, such as 0 for all and 5 for private |
-| `naics` | string | Industry code, where 10 means all industries |
-| `agglvl_code` | int | Level of detail of the industry code |
-| `emp` | int | Jobs in the month |
-| `estabs` | int | Workplaces in the quarter |
-| `avg_wkly_wage` | int | Average weekly wage in the quarter, in dollars |
-| `total_qtrly_wages` | bigint | All wages paid in the quarter, in dollars |
-| `suppressed` | boolean | Whether the source withheld the figures |
+- An empty value means that a figure is unknown, withheld, or does not apply. It never means zero.
+- In a monthly table, a figure published by quarter or by year is repeated for each month it covers.
 
 ## Where Each Step Runs
 
@@ -211,17 +125,14 @@ Automated tests are the only place Spark runs on a laptop. They use a few rows w
 
 AWS costs money, so its limits are written in one file, `config/guardrails.yaml`, and the scripts read them from there.
 
-## Current Limits
+## Data Limits
 
-- The existing code still saves data on the laptop before uploading it. It has to be changed to work as described here.
-- The AWS account is on a free plan that ends on May 18, 2027, or earlier if its credits run out. The account then closes, so the data has to be copied elsewhere or the plan upgraded before that.
-- No opening dates or sizes have been researched yet. No county is marked as treated, so the comparison cannot be made.
-- Electricity, water, air quality, and tax data are not included.
-- The effect of a data center is not estimated yet. The notebook only describes the data.
-- QCEW moved to revised industry codes in 2022. National employment in data processing and hosting, the category that covers data centers, steps up 7.8% that January, so figures before and after are not directly comparable.
+These come from the sources themselves and affect any comparison made with the data:
+
+- Jobs figures for a single industry are often withheld, because a county may have only one or two employers in it.
+- QCEW moved to revised industry codes in 2022. Employment in data processing and hosting, the category that covers data centers, jumps that January, so figures before and after are not directly comparable.
 - Connecticut replaced its counties with planning regions. Its figures are empty from 2022 for population and income, and from 2024 for jobs.
 - Two Alaska counties were created by a split in 2019, and the sources report them separately only from 2020. Their figures are empty through 2019.
-- The expected jobs figures used by the checks have not yet been confirmed by hand on the BLS website.
 
 ## Directory Layout
 
