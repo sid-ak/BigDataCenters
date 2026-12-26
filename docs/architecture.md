@@ -9,7 +9,7 @@ That comparison needs data that no single source provides. The project combines 
 - PeeringDB, for the locations of data centers.
 - BLS QCEW, for jobs and wages.
 
-The result is one table that holds every U.S. county for every month of the period. This page explains how the sources become that table, what the table contains, and where each part of the system lives in the repository.
+The result is one table that holds every U.S. county for every month of the period. This page explains how the sources become that table, what the table contains, and where each part of the system lives in the repository. The [decision records](decisions/index.md) explain why it is designed this way.
 
 ## Goals
 
@@ -39,6 +39,24 @@ The data moves through a series of folders in Amazon S3 called zones. Each step 
 | BLS QCEW (Quarterly Census of Employment and Wages) | Jobs, wages, and number of workplaces, by industry | Each county, with jobs by month and wages by quarter |
 
 QCEW is by far the largest, with about 158 million rows over the 11 years. It is the reason the pipeline uses Spark, a tool that splits a large table into pieces and processes them in parallel.
+
+### Planned Sources
+
+The four sources above cover jobs and wages, and the background needed to compare counties. The full question also covers electricity, the environment, and taxes, so these sources are planned:
+
+| Area | Source | What it would add |
+|---|---|---|
+| Electricity | EIA retail sales | Monthly prices and sales for each state |
+| Electricity | EIA-861 | Sales, customers, and service area of each utility |
+| Electricity | EIA-930 | Hourly demand for each region of the power grid |
+| Emissions | EPA eGRID | Pollution released for each unit of electricity |
+| Air quality | EPA AirData | Air quality for each county, and hourly readings from monitors |
+| Water | USGS water use | Water withdrawn, by area and type of use |
+| Taxes | Local property tax records | Tax revenue from data centers, for a small number of counties |
+
+Two more would support the work without entering the main table. A national report on data center energy use from Lawrence Berkeley National Laboratory gives context, and the Data Center Map directory is a manual check on the PeeringDB list.
+
+Most of these are not published by county. Those also need a method for assigning their figures to counties.
 
 ### Ingest
 
@@ -148,7 +166,8 @@ BigDataCenters/
 ├── .env.example                  # settings and keys to fill in locally
 ├── .github/workflows/            # documentation publishing and pull request reviews
 ├── docs/                         # everything on the documentation site
-│   └── assets/                   # diagrams
+│   ├── assets/                   # diagrams
+│   └── decisions/                # records of why the system is designed this way
 ├── config/
 │   ├── settings.yaml             # study period, sources, and industry codes
 │   └── guardrails.yaml           # AWS cost and safety limits
