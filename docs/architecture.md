@@ -1,6 +1,15 @@
 # Architecture
 
-This page follows the data from four public sources to one table that holds every U.S. county for every month from January 2014 through December 2024. It then shows where each part of the system lives in the repository.
+When a large data center opens in a U.S. county, does the county end up better or worse off? This project sets out to answer that by comparing two groups of counties from January 2014 through December 2024: those where a large data center opened, and similar ones where none did. The effect of a data center is the extra change in the first group beyond the change in the second.
+
+That comparison needs data that no single source provides. The project combines four public ones:
+
+- Census TIGER, for county boundaries.
+- Census ACS, for population, income, and home values.
+- PeeringDB, for the locations of data centers.
+- BLS QCEW, for jobs and wages.
+
+The result is one table that holds every U.S. county for every month of the period. This page explains how the sources become that table, what the table contains, and where each part of the system lives in the repository.
 
 ## Goals
 
@@ -77,6 +86,110 @@ The results are read in two ways:
 
 - A notebook draws the first maps and charts from the curated tables.
 - Amazon Athena runs SQL directly on the files in S3, with no database server to maintain. It covers the curated tables and the cleaned QCEW data.
+
+## Schema
+
+The four curated tables are linked by `county_fips`, the five-digit county code.
+
+![The tables dim_data_center, county_treatment, and county_month_panel each link to dim_county through county_fips.](assets/schema.svg)
+
+An empty value always means that the figure is unknown, withheld, or does not apply. It never means zero.
+
+### `county_month_panel`
+
+The main table, with one row per county and month. Its files are split by `year`, so a query for one year reads only that year.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `county_fips` | string | County code |
+| `month` | date | First day of the month |
+| `year` | int | Year of the month |
+| `state_fips` | string | Two-digit state code |
+| `treated` | boolean | Whether a large data center opened in the county during the study period |
+| `first_open_month` | date | Month the first large one opened, empty if none did |
+| `event_time_months` | int | Months since that opening, negative before it |
+| `post` | boolean | True from the opening month onward |
+| `n_dc_open` | bigint | Data centers of any size with a known opening date that had opened by that month |
+| `emp_total` | int | Jobs in all industries |
+| `emp_518210` | int | Private jobs in data processing and hosting |
+| `emp_construction` | int | Private jobs in nonresidential building and in power and communication line construction |
+| `avg_wkly_wage_total` | int | Average weekly wage in dollars, all industries |
+| `avg_wkly_wage_518210` | int | Average weekly wage in dollars, private data processing and hosting |
+| `estabs_518210` | int | Private workplaces in data processing and hosting |
+| `population` | bigint | Population |
+| `median_hh_income` | double | Median household income in dollars |
+| `median_home_value` | double | Median home value in dollars |
+| `population_freq`, `median_hh_income_freq`, `median_home_value_freq` | string | How often the figure is published, always `annual` |
+| `panel_build_ts` | timestamp | When the table was built |
+
+The number 518210 is the industry code for data processing and hosting.
+
+Not every figure is monthly at its source. Wages and workplaces are published by quarter, and population, income, and home value by year. Each of those values is repeated for every month it covers.
+
+### `dim_county`
+
+One row per county.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `county_fips` | string | County code |
+| `state_fips` | string | Two-digit state code |
+| `state_abbr` | string | State abbreviation |
+| `county_name` | string | County name |
+| `land_area_sqmi` | double | Land area in square miles |
+| `centroid_lat`, `centroid_lon` | double | Coordinates of the county's center |
+| `census_region`, `census_division` | string | Census grouping of states |
+| `pop_2014` | bigint | Population in 2014 |
+| `median_hh_income_2014` | double | Median household income in 2014, in dollars |
+
+### `dim_data_center`
+
+One row per data center. The opening and size columns are empty until someone researches them.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `facility_key` | string | Identifier, made from the PeeringDB number |
+| `name` | string | Facility name |
+| `operator` | string | Company that runs it |
+| `county_fips` | string | County it is in, empty if it could not be placed in one |
+| `latitude`, `longitude` | double | Coordinates |
+| `open_date` | date | Opening date |
+| `open_month` | date | First day of the opening month |
+| `open_date_precision` | string | Whether the source gives a `day`, `month`, or `year` |
+| `size_mw` | double | Power capacity in megawatts |
+| `hyperscale` | boolean | Whether it belongs to a very large cloud operator, false until researched |
+| `confidence` | string | How reliable the opening date is: `high`, `medium`, `low`, or `none` without a date |
+| `source` | string | Where the facility record comes from, always `peeringdb` |
+
+### `county_treatment`
+
+One row per county, summarizing its data centers.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `county_fips` | string | County code |
+| `treated` | boolean | Whether a large data center opened during the study period |
+| `first_open_month` | date | Month the first large one opened |
+| `n_facilities_by_end` | bigint | Number of data centers listed in the county |
+| `total_known_mw` | double | Combined size of those with a known size, in megawatts |
+
+### `qcew`
+
+The cleaned jobs data, with every industry. It is in the `clean` zone and has about 367 million rows. It has one row per county, month, industry, and type of owner, and its files are split by `year`.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `county_fips` | string | County code |
+| `month` | date | First day of the month |
+| `year` | int | Year of the month |
+| `own_code` | int | Type of owner, such as 0 for all and 5 for private |
+| `naics` | string | Industry code, where 10 means all industries |
+| `agglvl_code` | int | Level of detail of the industry code |
+| `emp` | int | Jobs in the month |
+| `estabs` | int | Workplaces in the quarter |
+| `avg_wkly_wage` | int | Average weekly wage in the quarter, in dollars |
+| `total_qtrly_wages` | bigint | All wages paid in the quarter, in dollars |
+| `suppressed` | boolean | Whether the source withheld the figures |
 
 ## Where Each Step Runs
 
