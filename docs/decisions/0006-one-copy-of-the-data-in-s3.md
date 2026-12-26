@@ -13,6 +13,7 @@ The data no longer fits comfortably on the laptop. Two copies also raise the que
 
 - Amazon S3 holds the only copy of the data that the pipeline reads and writes.
 - Steps that run on a laptop read from S3 and write back to it, without saving data files.
+- Two small sets of files stay in the repository: the researched opening dates and sizes, and the notebook's charts and summary tables.
 - Spark processes real data only on AWS Glue. On a laptop it runs only in automated tests, on small made-up samples.
 - A job has to pass its tests before it runs on AWS. This replaces the rule that it must first succeed on the laptop.
 
