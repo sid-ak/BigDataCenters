@@ -106,7 +106,7 @@ The main table, with one row per county and month. Its files are split by `year`
 | `year` | int | Year of the month |
 | `state_fips` | string | Two-digit state code |
 | `treated` | boolean | Whether a large data center opened in the county during the study period |
-| `first_open_month` | date | Month the first large one opened, empty if none did |
+| `first_open_month` | date | Month of the first such opening, empty if there was none during the study period |
 | `event_time_months` | int | Months since that opening, negative before it |
 | `post` | boolean | True from the opening month onward |
 | `n_dc_open` | bigint | Data centers of any size with a known opening date that had opened by that month |
@@ -169,8 +169,8 @@ One row per county, summarizing its data centers.
 |---|---|---|
 | `county_fips` | string | County code |
 | `treated` | boolean | Whether a large data center opened during the study period |
-| `first_open_month` | date | Month the first large one opened |
-| `n_facilities_by_end` | bigint | Number of data centers listed in the county |
+| `first_open_month` | date | Month of the first such opening, empty if there was none during the study period |
+| `n_facilities_by_end` | bigint | Number of data centers PeeringDB lists in the county today. Despite the name, it is not a count at the end of the study period |
 | `total_known_mw` | double | Combined size of those with a known size, in megawatts |
 
 ### `qcew`
