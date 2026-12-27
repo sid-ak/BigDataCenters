@@ -7,7 +7,7 @@
 
 Some steps run on a laptop and others run on AWS, so both need to reach the same data. One option is to keep a copy in each place. That has two costs:
 
-- The data takes up more space than the laptop can comfortably spare.
+- The laptop has little free space, and each planned source adds to the total.
 - Two copies can differ, which raises the question of which one is right.
 
 ## Decision
