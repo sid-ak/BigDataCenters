@@ -154,7 +154,7 @@ These come from the sources themselves and affect any comparison made with the d
 
 ## Directory Layout
 
-The tree shows the layout of the complete project. It has no data folder, because the data is in S3. The [project status](index.md#status) says which parts are in the repository so far.
+The tree shows the full layout the project is designed around. It has no data folder, because the data is in S3. The [project status](index.md#status) says what is in place.
 
 ```text
 BigDataCenters/

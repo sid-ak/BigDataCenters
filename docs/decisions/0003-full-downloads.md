@@ -5,10 +5,10 @@
 
 ## Context
 
-The first design downloaded only the parts of each source that the comparison needed, such as four industries from the jobs data. That kept the data small enough for a laptop, but it had two costs:
+The comparison needs only part of each source, such as four industries from the jobs data. Downloading only those parts would keep the data small, but it has two costs:
 
-- A new question would need a new download.
-- Useful comparisons were lost. Industries that a data center should not affect are a good test of the method, and they were not in the data.
+- A new question needs a new download.
+- Useful comparisons are lost. Industries that a data center should not affect are a good test of the method, and they would not be in the data.
 
 ## Decision
 
@@ -18,7 +18,7 @@ The first design downloaded only the parts of each source that the comparison ne
 
 ## Consequences
 
-- The jobs data grew to 158,461,944 rows, which is what makes Spark necessary.
-- The stored data came to 8.0 GB when measured on 2026-11-18.
+- The jobs data has about 158 million rows, which is what makes Spark necessary.
+- The stored data takes about 8 GB.
 - Every later table can be rebuilt from the original files.
 - The rule applies to large sources added later, such as hourly air quality readings.
