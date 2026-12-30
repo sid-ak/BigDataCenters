@@ -27,16 +27,16 @@ The [comparison this project makes](index.md#approach) needs jobs, wages, popula
 These goals shape the design:
 
 - One row per county and month. Every later question is asked of the same table.
-- Repeatable results. Downloads are never edited, so the pipeline can rebuild its tables from them and the research tables.
+- Repeatable results. Downloads are never edited, so the pipeline can rebuild its tables from them and the research files.
 - Honest gaps. A value that a source withholds stays empty and is never recorded as zero.
-- One copy of the data. Everything is stored in Amazon S3, and no data is kept on a laptop.
+- One owner for each folder. Data is kept on an external drive and in Amazon S3, and each folder is changed in only one of them.
 - Low cost. AWS work has fixed spending limits.
 
 ## Pipeline
 
-The data moves through a series of folders in Amazon S3 called zones. Each step reads from one zone and writes to a later one, so any step can be rerun without repeating the steps before it.
+The data moves through a series of folders called zones, which are kept on an external drive and in Amazon S3. Each step reads from one zone and writes to a later one, so any step can be rerun without repeating the steps before it.
 
-![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with the research tables into the curated zone, which feeds quality checks, SQL queries, and a notebook. New data centers found in the clean zone are added to the research tables. The four zones and the research tables are in Amazon S3.](assets/architecture.svg)
+![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with the research files into the curated zone, which feeds quality checks, SQL queries, and a notebook. New data centers found in the clean zone are added to the research files. The four zones and the research files are kept on the drive and in Amazon S3.](assets/architecture.svg)
 
 ### Sources
 
@@ -94,10 +94,10 @@ The clean tables are combined into three linked tables in the `curated` zone, de
 
 `county_month_panel` is the main output. It has 452,592 rows, which is 3,143 counties times 144 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
 
-PeeringDB does not record when a data center opened or how much power it uses. Both have to be researched one data center at a time. The research is kept in two tables of its own, in a `research` folder in S3:
+PeeringDB does not record when a data center opened or how much power it uses. Both have to be researched one data center at a time. The research is kept in two CSV files of its own, in a `research` folder:
 
-- `data_centers` is the main list, with one row for each site. PeeringDB fills it first, and sites that PeeringDB does not list are added by hand.
-- `data_center_events` has one row for each opening or expansion, with its date, the power added, and the source.
+- `data_centers.csv` is the main list, with one row for each site. PeeringDB fills it first, and sites that PeeringDB does not list are added by hand.
+- `data_center_events.csv` has one row for each opening or expansion, with its date, the power added, and the source.
 
 Running the pipeline again adds newly listed sites, but never changes what has been researched. [ADR 4](decisions/0004-researched-dates-and-power.md) explains why the research is stored this way.
 
@@ -107,12 +107,12 @@ Every data center is included, whatever its size. The tables do not say which on
 
 ### Check and Query
 
-The finished table is tested before it is used. The checks cover duplicate rows, invalid county codes, missing months, data center totals that do not match the researched dates and power, values outside a plausible range, and a few jobs figures compared with expected values. A failed check fails the run. A coverage report then lists how complete each column is in each year.
+The research files are checked for mistakes before they are used, and the finished table is tested as well. The checks on the table cover duplicate rows, invalid county codes, missing months, data center totals that do not match the researched dates and power, values outside a plausible range, and a few jobs figures compared with expected values. A failed check fails the run. A coverage report then lists how complete each column is in each year.
 
 The results are read in two ways:
 
 - A notebook draws the first maps and charts from the curated tables.
-- Amazon Athena runs SQL directly on the files in S3, with no database server to maintain. It covers the curated tables, the research tables, and the cleaned QCEW data.
+- Amazon Athena runs SQL directly on the files in S3, with no database server to maintain. It covers the curated tables, the research files, and the cleaned QCEW data.
 
 ## Schema
 
@@ -140,19 +140,30 @@ Two rules explain the values:
 
 ## Where Each Step Runs
 
-All data stays in Amazon S3. Some steps are light enough to run on a laptop, but they read from S3 and write back to it, and save no data files on the laptop. The only results kept in the repository are the charts and summary tables made by the notebook.
+Data is kept in two places. An external drive connected to the laptop holds a copy for offline work and trial runs, and Amazon S3 holds a copy that AWS can read. No finished data is saved on the laptop's own disk.
 
-| Step | Runs on | How it reaches the data |
+Each folder has one owner, which is the only place where it is changed. A sync command copies it from there to the other place:
+
+| Data | Changed on | Copied to |
 |---|---|---|
-| Ingest | Laptop | Passes each download straight to S3 in small pieces |
-| Stage | Laptop | Reads each ZIP file from S3 and writes the smaller files back, in small pieces |
-| Clean and build | AWS Glue, which runs Spark jobs without servers to manage | Reads and writes S3 directly |
-| County boundary steps, part of clean | Laptop | Loads the small boundary and facility files into memory |
-| Research updates | Laptop | Adds and changes rows in the research tables through Athena |
-| Check and notebook | Laptop | Queries the files on S3 with DuckDB, a small database engine |
-| SQL queries | Amazon Athena | Reads S3 directly |
+| Downloads and staged files | Drive | S3 |
+| Research files | Drive | S3 |
+| County boundaries and matched data centers | Drive | S3 |
+| Tables built by AWS Glue | S3 | Drive |
+| Trial results | Drive | Not copied |
 
-Automated tests are the only place Spark runs on a laptop. They use a few rows written into the tests, not the real data. A job has to pass its tests before it can run on AWS.
+The steps run in these places:
+
+| Step | Runs on | Data it uses |
+|---|---|---|
+| Ingest and stage | Laptop | Writes to the drive |
+| County boundary steps, part of clean | Laptop | Reads and writes the drive |
+| Clean and build | AWS Glue, which runs Spark jobs without servers to manage | Reads and writes S3 |
+| Trial runs of clean and build | Laptop, with Spark | Read the drive and write to a separate trial folder |
+| Check and notebook | Laptop | Query the files on the drive with DuckDB, a small database engine |
+| SQL queries | Amazon Athena | Reads S3 |
+
+A job has to pass its automated tests, which use a few made-up rows, and then a trial on real data before it can run on AWS. The only results kept in the repository are the charts and summary tables made by the notebook. [ADR 6](decisions/0006-data-on-a-drive-and-in-s3.md) explains why the data is stored this way.
 
 AWS costs money, so its limits are written in one file, `config/guardrails.yaml`, and the scripts read them from there.
 
@@ -169,7 +180,7 @@ These come from the sources themselves and affect any comparison made with the d
 
 ## Directory Layout
 
-The tree shows the full layout the project is designed around. It has no data folder, because the data is in S3. The [project status](index.md#status) says what is in place.
+The tree shows the full layout the project is designed around. It has no data folder, because the data is on the external drive and in S3. The [project status](index.md#status) says what is in place.
 
 ```text
 BigDataCenters/
@@ -188,21 +199,20 @@ BigDataCenters/
 │   └── guardrails.yaml           # AWS cost and safety limits
 ├── src/dc_impact/                # the pipeline
 │   ├── config.py                 # reads the settings
-│   ├── io.py                     # finds each zone on S3
-│   ├── spark.py                  # starts Spark on AWS Glue or in tests
+│   ├── io.py                     # finds each zone on the drive or in S3
+│   ├── spark.py                  # starts Spark on AWS Glue or on a laptop
 │   ├── keys.py                   # county code and month rules
 │   ├── states.py                 # list of states and regions
 │   ├── cli.py                    # options shared by every job
 │   ├── ingest/                   # downloads, one file per source, and the stage step
 │   ├── geo/                      # steps that use county boundaries
-│   ├── research/                 # adds and updates researched data centers
 │   ├── jobs/                     # Spark jobs that clean and build the tables
-│   ├── quality/                  # checks on the finished table
+│   ├── quality/                  # checks on the research files and the finished table
 │   └── analysis/                 # chart and table code used by the notebook
 ├── athena/
 │   ├── ddl/                      # table definitions
 │   └── queries/                  # saved SQL queries
-├── infra/                        # scripts that set up, run, and limit AWS
+├── infra/                        # scripts that set up, run, and limit AWS, and sync data
 │   └── iam/                      # AWS permission policies
 ├── notebooks/                    # first look at the finished table
 ├── reports/                      # figures and tables made by the notebook
