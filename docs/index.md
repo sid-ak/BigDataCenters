@@ -21,6 +21,8 @@ Small data centers can also add up. The project records every data center it can
 
 Suppose electricity prices rose 9% in counties with a new data center and 5% in similar counties without one. The estimated effect is the 4 percentage points between them.
 
+The project also has a [live grid monitor](architecture.md#live-grid-monitor), which shows how much electricity is being used now in regions with data centers. It gives current context and is not part of the comparison.
+
 ## Why Counties?
 
 The effect of a data center is local, so the area being compared has to be small enough to show it and large enough to have data. Counties meet both needs better than the alternatives:

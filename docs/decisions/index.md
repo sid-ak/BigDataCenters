@@ -17,3 +17,4 @@ A record is not rewritten when a decision changes. A new record replaces it, and
 | [5. County Definitions and Missing Values](0005-county-definitions-and-missing-values.md) | 2026-11-18 | Use the 2020 counties, and keep withheld figures separate from real zeros |
 | [6. Data on an External Drive and in S3](0006-data-on-a-drive-and-in-s3.md) | 2026-12-30 | Keep data in two places, with one owner for each folder |
 | [7. Study Period](0007-study-period.md) | 2026-12-30 | Study January 2014 through December 2025, ending on a full year |
+| [8. Live Grid Demand with Settings for Each Source](0008-live-grid-demand.md) | 2026-12-30 | Collect live electricity demand, with settings that turn each source on and limit who sees it |
