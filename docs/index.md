@@ -10,7 +10,7 @@ Data centers bring construction work, investment, and tax revenue. They also use
 
 ## Approach
 
-The comparison is between two groups of counties from 2014 through 2024:
+The comparison is between two groups of counties from 2014 through 2025:
 
 - Counties where a large data center opened.
 - Similar counties where none did.
@@ -26,7 +26,7 @@ The effect of a data center is local, so the area being compared has to be small
 - States are too large. One data center barely moves the figures for millions of people.
 - Cities are too inconsistent. Their boundaries differ between datasets, and many data centers are built on land outside any city.
 - Counties are covered by the main public sources. Jobs, wages, population, and income are all published for them.
-- Counties are easy to match. Each one has a standard five-digit code, called a FIPS code, that the datasets share. A few codes changed between 2014 and 2024, most notably when Connecticut's counties were replaced by planning regions, and those places need separate handling.
+- Counties are easy to match. Each one has a standard five-digit code, called a FIPS code, that the datasets share. A few codes changed between 2014 and 2025, most notably when Connecticut's counties were replaced by planning regions, and those places need separate handling.
 
 The main limitation is electricity. Prices are published by state and by utility, not by county, so a county's price has to be estimated from the utilities that serve it.
 

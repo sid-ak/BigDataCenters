@@ -18,7 +18,7 @@ The comparison needs only part of each source, such as four industries from the 
 
 ## Consequences
 
-- The jobs data has about 158 million rows, which is what makes Spark necessary.
-- The stored data takes about 8 GB.
+- The jobs data has about 173 million rows, which is what makes Spark necessary.
+- The stored data takes about 9 GB.
 - Every later table can be rebuilt from the original files.
 - The rule applies to large sources added later, such as hourly air quality readings.

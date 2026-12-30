@@ -1,8 +1,14 @@
 # Architecture
 
-When a large data center opens in a U.S. county, does the county end up better or worse off? This project sets out to answer that by comparing two groups of counties from January 2014 through December 2024: those where a large data center opened, and similar ones where none did. The effect of a data center is the extra change in the first group beyond the change in the second.
+When a large data center opens in a U.S. county, does the county end up better or worse off? This project sets out to answer that by comparing two groups of counties from January 2014 through December 2025: those where a large data center opened, and similar ones where none did. The effect of a data center is the extra change in the first group beyond the change in the second.
 
-That comparison needs data that no single source provides. The project combines four public ones:
+The study period is 12 full years, chosen for three reasons:
+
+- Starting in 2014 leaves room for several years of figures before an opening, which show how a county was already changing.
+- Ending in 2025 gives recent openings more time to show an effect.
+- Stopping at the end of a year keeps every year complete. Hiring rises and falls with the seasons, so part of a year cannot be compared fairly with full ones.
+
+The comparison needs data that no single source provides. The project combines four public ones:
 
 - Census TIGER, for county boundaries.
 - Census ACS, for population, income, and home values.
@@ -38,7 +44,7 @@ The data moves through a series of folders in Amazon S3 called zones. Each step 
 | PeeringDB | Data center names, operators, and coordinates | Each facility, as listed today |
 | BLS QCEW (Quarterly Census of Employment and Wages) | Jobs, wages, and number of workplaces, by industry | Each county, with jobs by month and wages by quarter |
 
-QCEW is by far the largest, with about 158 million rows over the 11 years. It is the reason the pipeline uses Spark, a tool that splits a large table into pieces and processes them in parallel.
+QCEW is by far the largest, with about 173 million rows over the 12 years. It is the reason the pipeline uses Spark, a tool that splits a large table into pieces and processes them in parallel.
 
 ### Planned Sources
 
@@ -83,7 +89,7 @@ Two sources need more than reformatting:
 
 The clean tables are combined into four linked tables in the `curated` zone, described under [Schema](#schema).
 
-`county_month_panel` is the main output. It has 414,876 rows, which is 3,143 counties times 132 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
+`county_month_panel` is the main output. It has 452,592 rows, which is 3,143 counties times 144 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
 
 A county counts as treated when a large data center opened there during the study period. Large means at least 20 megawatts, or run by one of the very large cloud operators, known as hyperscalers.
 

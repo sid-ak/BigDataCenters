@@ -12,7 +12,7 @@ Two choices follow from that: what kind of place to compare, and how to separate
 ## Decision
 
 - Compare counties. They are small enough to show a local effect, and the main public sources publish figures for them.
-- Use one row per county and month, from January 2014 through December 2024. The period is long enough to leave several years before and after an opening near the middle of it.
+- Use one row per county and month, from January 2014 through December 2025. The period is long enough to leave several years before and after an opening near the middle of it. See [ADR 7](0007-study-period.md).
 - Compare counties where a large data center opened with similar counties where none did. The effect is the extra change in the first group, a method called difference-in-differences.
 - Count a data center as large at 20 megawatts or more, or when a very large cloud operator runs it. Small ones inside office buildings are not expected to change the figures for a whole county.
 

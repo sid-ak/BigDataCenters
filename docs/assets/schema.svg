@@ -41,5 +41,5 @@
   <text class="name" x="555" y="226">county_month_panel</text>
   <text class="note" x="555" y="246">One row per county and month</text>
   <text class="note" x="555" y="266">Key: county_fips, month</text>
-  <text class="note" x="555" y="286">132 per county</text>
+  <text class="note" x="555" y="286">144 per county</text>
 </svg>
