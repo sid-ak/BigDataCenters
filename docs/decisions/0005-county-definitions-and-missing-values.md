@@ -5,7 +5,7 @@
 
 ## Context
 
-Counties are not fixed. Between 2014 and 2024 two were renamed, one Alaska county was split in two, and Connecticut replaced its counties with planning regions.
+Counties are not fixed. Between 2014 and 2025 two were renamed, one Alaska county was split in two, and Connecticut replaced its counties with planning regions.
 
 The jobs data also has more than one kind of gap. Some figures are withheld to protect single employers, while others are missing because the county has no such employer at all. Treating the two the same way would turn unknown figures into false zeros, or real zeros into unknowns.
 
