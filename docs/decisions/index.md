@@ -13,7 +13,7 @@ A record is not rewritten when a decision changes. A new record replaces it, and
 | [1. County and Month Comparison](0001-county-and-month-comparison.md) | 2026-11-18 | Compare counties by month from 2014 through 2025, and record data centers of every size |
 | [2. Spark on AWS Glue](0002-spark-on-aws-glue.md) | 2026-11-18 | Run the large jobs on AWS Glue, with fixed cost limits |
 | [3. Full Downloads](0003-full-downloads.md) | 2026-11-18 | Download the large sources whole and filter them later |
-| [4. Researched Opening Dates and Power](0004-researched-dates-and-power.md) | 2026-11-18 | Research the opening date and power of every data center by hand |
+| [4. Researched Opening Dates and Power](0004-researched-dates-and-power.md) | 2026-11-18 | Research the opening date and power of every data center by hand, in two private tables in S3 |
 | [5. County Definitions and Missing Values](0005-county-definitions-and-missing-values.md) | 2026-11-18 | Use the 2020 counties, and keep withheld figures separate from real zeros |
 | [6. One Copy of the Data in S3](0006-one-copy-of-the-data-in-s3.md) | 2026-12-25 | Keep all data in S3 and none on a laptop |
 | [7. Study Period](0007-study-period.md) | 2026-12-30 | Study January 2014 through December 2025, ending on a full year |
