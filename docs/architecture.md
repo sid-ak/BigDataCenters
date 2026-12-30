@@ -1,6 +1,9 @@
 # Architecture
 
-When a large data center opens in a U.S. county, does the county end up better or worse off? This project sets out to answer that by comparing two groups of counties from January 2014 through December 2025: those where a large data center opened, and similar ones where none did. The effect of a data center is the extra change in the first group beyond the change in the second.
+When data centers open in a U.S. county, does the county end up better or worse off? This project sets out to answer that with public data from January 2014 through December 2025. It measures two effects:
+
+- A large opening. Counties where a large data center opened are compared with similar ones where none did. The effect is the extra change in the first group beyond the change in the second.
+- Gradual build-up. Small data centers can add up, so the project also measures how a county changes as the number and total power of its data centers grow.
 
 The study period is 12 full years, chosen for three reasons:
 
@@ -33,7 +36,7 @@ These goals shape the design:
 
 The data moves through a series of folders in Amazon S3 called zones. Each step reads from one zone and writes to a later one, so any step can be rerun without repeating the steps before it.
 
-![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with researched opening dates and sizes into the curated zone, which feeds quality checks, SQL queries, and a notebook. All four zones are in Amazon S3.](assets/architecture.svg)
+![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with researched opening dates and power into the curated zone, which feeds quality checks, SQL queries, and a notebook. All four zones are in Amazon S3.](assets/architecture.svg)
 
 ### Sources
 
@@ -87,17 +90,19 @@ Two sources need more than reformatting:
 
 ### Build
 
-The clean tables are combined into four linked tables in the `curated` zone, described under [Schema](#schema).
+The clean tables are combined into three linked tables in the `curated` zone, described under [Schema](#schema).
 
 `county_month_panel` is the main output. It has 452,592 rows, which is 3,143 counties times 144 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
 
-A county counts as treated when a large data center opened there during the study period. Large means at least 20 megawatts, or run by one of the very large cloud operators, known as hyperscalers.
+PeeringDB does not record when a data center opened or how much power it uses. Both have to be researched one data center at a time and entered in `reference/data_center_openings.csv`, with a source for each. Later expansions are entered the same way. Running the pipeline again never overwrites them.
 
-PeeringDB does not record opening dates, size in megawatts, or whether the operator is a hyperscaler. These have to be researched one facility at a time and entered in `reference/data_center_openings.csv`, with a source for each. Running the pipeline again never overwrites them.
+For each county and month, the build step adds up how many data centers are open and their total known power. It also counts the ones still missing a date or a power figure, so that a gap is not mistaken for zero.
+
+Every data center is included, whatever its size. The tables do not say which ones are large. That limit is a setting in the analysis, so changing it does not mean rebuilding the tables. [ADR 1](decisions/0001-county-and-month-comparison.md) explains how it is chosen.
 
 ### Check and Query
 
-The finished table is tested before it is used. The checks cover duplicate rows, invalid county codes, missing months, treatment dates outside the study period, values outside a plausible range, and a few jobs figures compared with expected values. A failed check fails the run. A coverage report then lists how complete each column is in each year.
+The finished table is tested before it is used. The checks cover duplicate rows, invalid county codes, missing months, data center totals that do not match the researched dates and power, values outside a plausible range, and a few jobs figures compared with expected values. A failed check fails the run. A coverage report then lists how complete each column is in each year.
 
 The results are read in two ways:
 
@@ -106,21 +111,20 @@ The results are read in two ways:
 
 ## Schema
 
-The four curated tables are linked by `county_fips`, the five-digit county code.
+The three curated tables are linked by `county_fips`, the five-digit county code.
 
-![The tables dim_data_center, county_treatment, and county_month_panel each link to dim_county through county_fips.](assets/schema.svg)
+![The tables dim_data_center and county_month_panel each link to dim_county through county_fips.](assets/schema.svg)
 
 | Table | What it describes |
 |---|---|
 | `dim_county` | Each county: its name, state, region, land area, and starting population and income |
-| `dim_data_center` | Each data center: its location, operator, size, and opening date |
-| `county_treatment` | Whether and when each county got its first large data center |
-| `county_month_panel` | Each county in each month, with everything needed for the comparison |
+| `dim_data_center` | Each data center: its location, operator, power, and opening date |
+| `county_month_panel` | Each county in each month, with everything needed for the analysis |
 
 The columns of `county_month_panel` fall into four groups:
 
 - Place and time: the county and the month.
-- Data center openings: whether the county has a large data center yet, and how many months before or after its opening the row is.
+- Data centers: how many are open, their total known power, and how many are missing a date or a power figure.
 - Outcomes: jobs, wages, and workplaces, for all industries and for the ones closest to data centers.
 - Background: population, income, and home value, used to find similar counties.
 
@@ -133,7 +137,7 @@ Two rules explain the values:
 
 All data stays in Amazon S3. Some steps are light enough to run on a laptop, but they read from S3 and write back to it, and save no data files on the laptop. Two small sets of files are kept in the repository instead:
 
-- The opening dates and sizes, which are edited there and copied to S3.
+- The opening dates and power figures, which are edited there and copied to S3.
 - The charts and summary tables made by the notebook.
 
 | Step | Runs on | How it reaches the data |
@@ -153,6 +157,8 @@ AWS costs money, so its limits are written in one file, `config/guardrails.yaml`
 
 These come from the sources themselves and affect any comparison made with the data:
 
+- PeeringDB lists data centers as they are today. Ones that closed earlier are missing, so past build-up may be understated.
+- Many data center owners do not publish power, so a county's total known power can be lower than its real total.
 - Jobs figures for a single industry are often withheld, because a county may have only one or two employers in it.
 - QCEW moved to revised industry codes in 2022. Employment in data processing and hosting, the category that covers data centers, jumps that January, so figures before and after are not directly comparable.
 - Connecticut replaced its counties with planning regions. Its figures are empty from 2022 for population and income, and from 2024 for jobs.
@@ -190,7 +196,7 @@ BigDataCenters/
 │   ├── quality/                  # checks on the finished table
 │   └── analysis/                 # chart and table code used by the notebook
 ├── reference/
-│   └── data_center_openings.csv  # opening dates and sizes, by hand
+│   └── data_center_openings.csv  # opening dates and power, by hand
 ├── athena/
 │   ├── ddl/                      # table definitions
 │   └── queries/                  # saved SQL queries
