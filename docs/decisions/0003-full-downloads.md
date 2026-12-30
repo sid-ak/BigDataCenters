@@ -20,5 +20,5 @@ The comparison needs only part of each source, such as four industries from the 
 
 - The jobs data has about 173 million rows, which is what makes Spark necessary.
 - The stored data takes about 9 GB.
-- Every table the pipeline builds can be rebuilt from the original files and the [research tables](0004-researched-dates-and-power.md).
+- Every table the pipeline builds can be rebuilt from the original files and the [research files](0004-researched-dates-and-power.md).
 - The rule applies to large sources added later, such as hourly air quality readings.
