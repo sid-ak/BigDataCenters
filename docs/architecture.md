@@ -163,7 +163,7 @@ The county table describes the past. The live grid monitor answers a different q
 
 It is separate from the county table for two reasons. The study period ends in 2025, and electricity demand is measured for regions of the grid, not for counties. The monitor shows strain on the grid, but it cannot show that data centers caused it.
 
-![Four grid operators feed a collector. A settings file decides which sources are collected. Readings pass through Kafka and Spark into a PostgreSQL database and are also saved to the drive. The database feeds a local dashboard and shared charts, and the settings file decides which sources a shared chart may include.](assets/live.svg)
+![Four grid operators feed a collector. A settings file decides which sources are collected. Readings pass through Kafka and Spark into a DynamoDB database and are also saved to the drive. The database feeds a local dashboard and shared charts, and the settings file decides which sources a shared chart may include.](assets/live.svg)
 
 ### Live Sources
 
@@ -181,15 +181,19 @@ Each source is a grid operator, the organization that balances electricity suppl
 1. The collector is a Python program that checks each source for new readings. A small file for each source, called a reader, converts them to a common form: source, zone, time in UTC, and demand in megawatts.
 2. Apache Kafka is a waiting line for readings. If a later step stops, readings wait here and are processed when it starts again.
 3. Spark Structured Streaming is the part of Spark that processes data as it arrives. It removes repeated readings, accepts late ones, averages them by hour, and compares each hour with the usual range.
-4. PostgreSQL is a database that keeps the recent readings, the hourly averages, and any hours outside the usual range. It answers small, frequent questions quickly, which files are not suited to.
-5. The dashboard shows demand now, the usual range, and the total known power of data centers in each region.
+4. Amazon DynamoDB is a database that AWS runs, so there is no server to maintain. It keeps the recent readings, the hourly averages, and any hours outside the usual range. Readings are grouped by zone and sorted by time, which makes it quick to find the latest one or the last day. Old readings are deleted from it automatically.
+5. The dashboard runs on the laptop. It shows demand now, the usual range, and the total known power of data centers in each region.
 
 Two inputs come from the rest of the project:
 
 - The usual range for each hour comes from the history in EIA-930, one of the [planned sources](#planned-sources). It covers all four regions, so it is ready before a source is turned on.
 - The total power of data centers comes from the curated tables. It needs a table that assigns each county to a grid region.
 
-Spark also saves every reading to a `live` folder on the drive. The database can be rebuilt from that folder, and saved readings can be replayed through the same flow without an internet connection.
+Spark also saves every reading to a `live` folder on the drive, which is copied to S3. That folder is the full history:
+
+- The database can be rebuilt from it.
+- Saved readings can be replayed through the same flow, to test it or to demonstrate it when a source is unavailable.
+- Amazon Athena can run SQL on the copy in S3.
 
 ### Source Settings
 
@@ -254,7 +258,7 @@ The steps run in these places:
 | Trial runs of clean and build | Laptop, with Spark | Read the drive and write to a separate trial folder |
 | Check and notebook | Laptop | Query the files on the drive with DuckDB, a small database engine |
 | SQL queries | Amazon Athena | Reads S3 |
-| Live grid monitor | Laptop, with Kafka, Spark, and PostgreSQL | Keeps its files on the drive |
+| Live grid monitor | Laptop, with Kafka and Spark | Writes to the drive and to Amazon DynamoDB |
 
 A job has to pass its automated tests, which use a few made-up rows, and then a trial on real data before it can run on AWS. The only results kept in the repository are the charts and summary tables made by the notebook. [ADR 6](decisions/0006-data-on-a-drive-and-in-s3.md) explains why the data is stored this way.
 
@@ -314,7 +318,7 @@ BigDataCenters/
 │   │   ├── readers/              # one file per source, each producing the common reading
 │   │   ├── sources.py            # reads the source settings and applies the sharing limit
 │   │   ├── collect.py            # sends new readings to Kafka
-│   │   ├── process.py            # Spark job from Kafka to PostgreSQL and the drive
+│   │   ├── process.py            # Spark job from Kafka to DynamoDB and the drive
 │   │   ├── replay.py             # sends saved readings through the flow again
 │   │   └── dashboard.py          # current demand by region
 │   ├── quality/                  # checks on the research files and the finished table
@@ -323,7 +327,7 @@ BigDataCenters/
 │   ├── ddl/                      # table definitions
 │   └── queries/                  # saved SQL queries
 ├── infra/                        # scripts that set up, run, and limit AWS, and sync data
-│   ├── live/                     # starts Kafka and PostgreSQL on the laptop
+│   ├── live/                     # starts Kafka on the laptop and creates the DynamoDB tables
 │   └── iam/                      # AWS permission policies
 ├── notebooks/                    # first look at the finished table
 ├── reports/                      # figures and tables made by the notebook

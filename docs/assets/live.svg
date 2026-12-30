@@ -71,7 +71,7 @@
   <text class="name" x="132" y="417">live folder</text>
   <text class="note" x="132" y="435">Every reading, on drive and S3</text>
   <rect class="zone" x="250" y="396" width="210" height="50" rx="8"/>
-  <text class="name" x="355" y="417">PostgreSQL</text>
+  <text class="name" x="355" y="417">Amazon DynamoDB</text>
   <text class="note" x="355" y="435">Recent readings and averages</text>
 
   <!-- Use -->
