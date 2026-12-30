@@ -7,22 +7,34 @@
 
 The comparison depends on knowing when each data center opened and how much power it uses. PeeringDB lists where data centers are, but it gives neither. It does record when each entry was created, which can be years after the building opened.
 
-Power is measured in megawatts. Sources report it in two ways: the total for the whole site, or only the part used by the computers. The two are not interchangeable.
+PeeringDB also does not list every data center. It is a directory of places where networks connect, so a site that only its owner uses can be missing.
+
+Three facts affect how the research is stored:
+
+- A data center can grow. Each expansion has its own date, power, and source.
+- Power, measured in megawatts, is reported in two ways: the total for the whole site, or only the part used by the computers. The two are not interchangeable.
+- PeeringDB's terms do not allow its data to be passed on in bulk without approval, and this repository is public.
 
 ## Decision
 
-- Research opening dates and power by hand and keep them in `reference/data_center_openings.csv`.
-- Cover every data center, not only the large ones, because small ones can add up within a county.
-- Record a source and a confidence level for each date and each power figure.
+- Research opening dates and power by hand, for data centers of every size, because small ones can add up within a county.
+- Keep the research in two private tables in S3:
+    - `data_centers` has one row for each site: its name, operator, county, and the list it came from.
+    - `data_center_events` has one row for each opening or expansion: its date, the power added, the source, and a confidence level.
+- Store both as Apache Iceberg tables. Amazon Athena can add and change single rows in this format, and it keeps a history of changes.
+- Make `data_centers` the project's main list. PeeringDB is the first source for it, and sites found elsewhere are added by hand with a source.
+- Let the step that matches data centers to counties add new sites to `data_centers`, but never change a row that is already there.
 - Record whether a power figure is for the whole site or only the computers, or that the source does not say.
-- Record each later expansion with its own date and added power, where a source gives them.
-- Start with the counties that have the fewest data centers. Each one can be finished quickly, and a county is most useful once all of its data centers are researched.
 - Leave a date or power figure empty when no source states it. Neither is ever guessed.
-- Let the step that matches data centers to counties add new ones to the file in the repository, but never change a row that is already there. The copy in S3 is only ever made from that file.
+- Start with the counties that have the fewest data centers. Each one can be finished quickly, and a county is most useful once all of its data centers are researched.
+- Export both tables to storage outside AWS after each research session.
 
 ## Consequences
 
 - This is the slowest part of the project, and it cannot be automated reliably.
 - Until dates are entered, no effect can be estimated.
+- A site with no opening in `data_center_events` has not been dated yet, which is different from a county having no data centers.
 - Many owners do not publish power, so some figures stay empty. A data center with a date but no power still counts toward the number open in a county.
+- The tables cannot be edited like a spreadsheet, so changes go through a small command that adds or updates rows.
+- The research cannot be downloaded again. The history that Iceberg keeps is stored with the tables, so only the export protects against losing them.
 - Every result can be traced to a source for each opening.

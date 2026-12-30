@@ -27,7 +27,7 @@ The [comparison this project makes](index.md#approach) needs jobs, wages, popula
 These goals shape the design:
 
 - One row per county and month. Every later question is asked of the same table.
-- Repeatable results. Downloads are never edited, so every table can be rebuilt from them.
+- Repeatable results. Downloads are never edited, so the pipeline can rebuild its tables from them and the research tables.
 - Honest gaps. A value that a source withholds stays empty and is never recorded as zero.
 - One copy of the data. Everything is stored in Amazon S3, and no data is kept on a laptop.
 - Low cost. AWS work has fixed spending limits.
@@ -36,7 +36,7 @@ These goals shape the design:
 
 The data moves through a series of folders in Amazon S3 called zones. Each step reads from one zone and writes to a later one, so any step can be rerun without repeating the steps before it.
 
-![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with researched opening dates and power into the curated zone, which feeds quality checks, SQL queries, and a notebook. All four zones are in Amazon S3.](assets/architecture.svg)
+![Four public sources are downloaded into the raw zone. Jobs data passes through the staged zone. All sources are cleaned into the clean zone, then combined with the research tables into the curated zone, which feeds quality checks, SQL queries, and a notebook. New data centers found in the clean zone are added to the research tables. The four zones and the research tables are in Amazon S3.](assets/architecture.svg)
 
 ### Sources
 
@@ -94,7 +94,12 @@ The clean tables are combined into three linked tables in the `curated` zone, de
 
 `county_month_panel` is the main output. It has 452,592 rows, which is 3,143 counties times 144 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
 
-PeeringDB does not record when a data center opened or how much power it uses. Both have to be researched one data center at a time and entered in `reference/data_center_openings.csv`, with a source for each. Later expansions are entered the same way. Running the pipeline again never overwrites them.
+PeeringDB does not record when a data center opened or how much power it uses. Both have to be researched one data center at a time. The research is kept in two tables of its own, in a `research` folder in S3:
+
+- `data_centers` is the main list, with one row for each site. PeeringDB fills it first, and sites that PeeringDB does not list are added by hand.
+- `data_center_events` has one row for each opening or expansion, with its date, the power added, and the source.
+
+Running the pipeline again adds newly listed sites, but never changes what has been researched. [ADR 4](decisions/0004-researched-dates-and-power.md) explains why the research is stored this way.
 
 For each county and month, the build step adds up how many data centers are open and their total known power. It also counts the ones still missing a date or a power figure, so that a gap is not mistaken for zero.
 
@@ -107,7 +112,7 @@ The finished table is tested before it is used. The checks cover duplicate rows,
 The results are read in two ways:
 
 - A notebook draws the first maps and charts from the curated tables.
-- Amazon Athena runs SQL directly on the files in S3, with no database server to maintain. It covers the curated tables and the cleaned QCEW data.
+- Amazon Athena runs SQL directly on the files in S3, with no database server to maintain. It covers the curated tables, the research tables, and the cleaned QCEW data.
 
 ## Schema
 
@@ -135,10 +140,7 @@ Two rules explain the values:
 
 ## Where Each Step Runs
 
-All data stays in Amazon S3. Some steps are light enough to run on a laptop, but they read from S3 and write back to it, and save no data files on the laptop. Two small sets of files are kept in the repository instead:
-
-- The opening dates and power figures, which are edited there and copied to S3.
-- The charts and summary tables made by the notebook.
+All data stays in Amazon S3. Some steps are light enough to run on a laptop, but they read from S3 and write back to it, and save no data files on the laptop. The only results kept in the repository are the charts and summary tables made by the notebook.
 
 | Step | Runs on | How it reaches the data |
 |---|---|---|
@@ -146,6 +148,7 @@ All data stays in Amazon S3. Some steps are light enough to run on a laptop, but
 | Stage | Laptop | Reads each ZIP file from S3 and writes the smaller files back, in small pieces |
 | Clean and build | AWS Glue, which runs Spark jobs without servers to manage | Reads and writes S3 directly |
 | County boundary steps, part of clean | Laptop | Loads the small boundary and facility files into memory |
+| Research updates | Laptop | Adds and changes rows in the research tables through Athena |
 | Check and notebook | Laptop | Queries the files on S3 with DuckDB, a small database engine |
 | SQL queries | Amazon Athena | Reads S3 directly |
 
@@ -192,11 +195,10 @@ BigDataCenters/
 │   ├── cli.py                    # options shared by every job
 │   ├── ingest/                   # downloads, one file per source, and the stage step
 │   ├── geo/                      # steps that use county boundaries
+│   ├── research/                 # adds and updates researched data centers
 │   ├── jobs/                     # Spark jobs that clean and build the tables
 │   ├── quality/                  # checks on the finished table
 │   └── analysis/                 # chart and table code used by the notebook
-├── reference/
-│   └── data_center_openings.csv  # opening dates and power, by hand
 ├── athena/
 │   ├── ddl/                      # table definitions
 │   └── queries/                  # saved SQL queries
