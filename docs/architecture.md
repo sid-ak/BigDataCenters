@@ -77,7 +77,18 @@ This step applies only to QCEW, which arrives as one large ZIP file per year. Sp
 
 ### Clean
 
-Each source becomes a table with the same conventions, stored in the `clean` zone:
+Cleaning is divided by source. Each source has its own cleaning step, named after it, which writes one table to the `clean` zone:
+
+| Step | Source | What the table holds | Runs on |
+|---|---|---|---|
+| `clean_tiger` | Census TIGER | County boundaries and land area | Laptop |
+| `clean_peeringdb` | PeeringDB | Data centers, each matched to a county | Laptop |
+| `clean_census_acs` | Census ACS | Population, income, home values, and housing units | AWS Glue |
+| `clean_qcew` | BLS QCEW | Jobs, wages, and number of workplaces | AWS Glue |
+
+Topics that arrive together stay together. Jobs and wages are in the same rows of the QCEW files, so splitting them would mean reading the largest source twice. [ADR 2](decisions/0002-spark-on-aws-glue.md) explains the division.
+
+Every clean table follows the same conventions:
 
 - A county is always its five-digit FIPS code, stored as text so that a leading zero is kept.
 - A month is always the date of its first day.
@@ -90,7 +101,13 @@ Two sources need more than reformatting:
 
 ### Build
 
-The clean tables are combined into three linked tables in the `curated` zone, described under [Schema](#schema).
+Building is divided by table. The clean tables are combined into three linked tables in the `curated` zone, described under [Schema](#schema), and each has its own step on AWS Glue. The steps run in this order:
+
+1. `build_dim_county` combines county boundaries with starting population and income.
+2. `build_dim_data_center` combines data center locations with the research files.
+3. `build_county_month_panel` combines both of those tables with jobs, wages, population, income, and home values.
+
+One command runs every cleaning and building step in order. It stops at the first failure, names the step that failed, and can start again from any step, because each step saves its result.
 
 `county_month_panel` is the main output. It has 452,592 rows, which is 3,143 counties times 144 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
 
@@ -101,7 +118,7 @@ PeeringDB does not record when a data center opened or how much power it uses. B
 
 Running the pipeline again adds newly listed sites, but never changes what has been researched. [ADR 4](decisions/0004-researched-dates-and-power.md) explains why the research is stored this way.
 
-For each county and month, the build step adds up how many data centers are open and their total known power. It also counts the ones still missing a date or a power figure, so that a gap is not mistaken for zero.
+For each county and month, `build_county_month_panel` adds up how many data centers are open and their total known power. It also counts the ones still missing a date or a power figure, so that a gap is not mistaken for zero.
 
 Every data center is included, whatever its size. The tables do not say which ones are large. That limit is a setting in the analysis, so changing it does not mean rebuilding the tables. [ADR 1](decisions/0001-county-and-month-comparison.md) explains how it is chosen.
 
@@ -185,7 +202,7 @@ The tree shows the full layout the project is designed around. It has no data fo
 ```text
 BigDataCenters/
 ├── README.md
-├── Makefile                      # one command for each pipeline step
+├── Makefile                      # one command for each step, and one to run them in order
 ├── pyproject.toml                # Python version and packages
 ├── uv.lock                       # exact version of every package
 ├── mkdocs.yml                    # documentation site settings
@@ -205,8 +222,15 @@ BigDataCenters/
 │   ├── states.py                 # list of states and regions
 │   ├── cli.py                    # options shared by every job
 │   ├── ingest/                   # downloads, one file per source, and the stage step
-│   ├── geo/                      # steps that use county boundaries
-│   ├── jobs/                     # Spark jobs that clean and build the tables
+│   ├── geo/                      # cleaning steps that use county boundaries
+│   │   ├── clean_tiger.py
+│   │   └── clean_peeringdb.py
+│   ├── jobs/                     # Spark jobs, one file per source or table
+│   │   ├── clean_census_acs.py
+│   │   ├── clean_qcew.py
+│   │   ├── build_dim_county.py
+│   │   ├── build_dim_data_center.py
+│   │   └── build_county_month_panel.py
 │   ├── quality/                  # checks on the research files and the finished table
 │   └── analysis/                 # chart and table code used by the notebook
 ├── athena/
