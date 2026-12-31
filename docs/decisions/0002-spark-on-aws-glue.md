@@ -1,7 +1,7 @@
 # 2. Spark on AWS Glue
 
 - Status: Accepted
-- Date: 2026-11-18
+- Date: 2026-12-30
 
 ## Context
 
@@ -19,7 +19,7 @@ The work also has to be divided into jobs. One large job is simple to start, but
     - One cleaning step for each source, named after it, such as `clean_qcew`.
     - One building step for each final table, named after it, such as `build_dim_county`.
 - Make each step that runs on Glue its own job.
-- Run the steps in order with one command. It stops at the first failure, names the step that failed, and can start again from any step.
+- Run the steps in order with one command. It stops at the first failure, names the step that failed, and can start again from any step. It also copies data between the external drive and S3 where a step needs it, as [ADR 6](0006-data-on-a-drive-and-in-s3.md) describes.
 - Limit every job: two small workers, the cheaper Flex option, a 30-minute limit, and no automatic retries.
 - Keep every limit in one file, `config/guardrails.yaml`, which the scripts and checks read.
 - Query the results with Amazon Athena, which needs no server.

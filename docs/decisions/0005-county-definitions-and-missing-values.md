@@ -21,5 +21,5 @@ The jobs data also has more than one kind of gap. Some figures are withheld to p
 
 - Every county has a row for every month, so gaps are visible.
 - Connecticut has to be left out when testing how reliable a result is.
-- Figures for single industries have many gaps. In the data center industry, 64% of quarterly county figures from private employers are withheld.
+- Figures for single industries have many gaps. In the data center industry, 64% of quarterly county figures from private employers were withheld from 2014 through 2024.
 - Renamed counties appear twice in the year they changed, so the pipeline has to remove the duplicate after moving the codes.

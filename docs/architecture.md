@@ -18,7 +18,9 @@ The comparison needs data that no single source provides. The project combines f
 - PeeringDB, for the locations of data centers.
 - BLS QCEW, for jobs and wages.
 
-The result is one table that holds every U.S. county for every month of the period. This page explains how the sources become that table, what the table contains, and where each part of the system lives in the repository. The [decision records](decisions/index.md) explain why it is designed this way.
+The result is one table that holds every U.S. county for every month of the period. Beside it, a [live grid monitor](#live-grid-monitor) shows how much electricity is being used right now in regions with data centers.
+
+This page explains how the sources become that table, what the table contains, how the live monitor works, and where each part of the system lives in the repository. The [decision records](decisions/index.md) explain why it is designed this way.
 
 ## Goals
 
@@ -109,6 +111,11 @@ Building is divided by table. The clean tables are combined into three linked ta
 
 One command runs every cleaning and building step in order. It stops at the first failure, names the step that failed, and can start again from any step, because each step saves its result.
 
+Some steps run on the laptop and others on AWS, so the same command also copies data between them:
+
+- Before the first step on AWS, it copies the drive's folders to S3. This happens even when a run starts again partway through, so AWS never builds from older files.
+- After the last step on AWS, it copies the new tables to the drive.
+
 `county_month_panel` is the main output. It has 452,592 rows, which is 3,143 counties times 144 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
 
 PeeringDB does not record when a data center opened or how much power it uses. Both have to be researched one data center at a time. The research is kept in two CSV files of its own, in a `research` folder:
@@ -119,6 +126,12 @@ PeeringDB does not record when a data center opened or how much power it uses. B
 Running the pipeline again adds newly listed sites, but never changes what has been researched. [ADR 4](decisions/0004-researched-dates-and-power.md) explains why the research is stored this way.
 
 For each county and month, `build_county_month_panel` adds up how many data centers are open and their total known power. It also counts the ones still missing a date or a power figure, so that a gap is not mistaken for zero.
+
+Sources report power in different ways, and the figures cannot be added together. Known power therefore has three separate totals:
+
+- Power for the whole site.
+- Power for the computers only.
+- Power where the source does not say which it means, so this total may mix the two.
 
 Every data center is included, whatever its size. The tables do not say which ones are large. That limit is a setting in the analysis, so changing it does not mean rebuilding the tables. [ADR 1](decisions/0001-county-and-month-comparison.md) explains how it is chosen.
 
@@ -146,7 +159,7 @@ The three curated tables are linked by `county_fips`, the five-digit county code
 The columns of `county_month_panel` fall into four groups:
 
 - Place and time: the county and the month.
-- Data centers: how many are open, their total known power, and how many are missing a date or a power figure.
+- Data centers: how many are open, their total known power for each kind of figure, and how many are missing a date or a power figure.
 - Outcomes: jobs, wages, and workplaces, for all industries and for the ones closest to data centers.
 - Background: population, income, and home value, used to find similar counties.
 
@@ -155,11 +168,87 @@ Two rules explain the values:
 - An empty value means that a figure is unknown, withheld, or does not apply. It never means zero.
 - In a monthly table, a figure published by quarter or by year is repeated for each month it covers.
 
+## Live Grid Monitor
+
+The county table describes the past. The live grid monitor answers a different question: how hard is the power grid working right now in regions with data centers, and is that normal for this hour?
+
+It is separate from the county table for two reasons. The study period ends in 2025, and electricity demand is measured for regions of the grid, not for counties. The monitor shows strain on the grid, but it cannot show that data centers caused it.
+
+![Four grid operators feed a collector. A settings file decides which sources are collected. Readings pass through Kafka and Spark into a DynamoDB database and are also saved to the drive. The database feeds a private dashboard, which shows every collected source, and shared views, which show only the sources that the settings file permits.](assets/live.svg)
+
+### Live Sources
+
+Each source is a grid operator, the organization that balances electricity supply and demand for a region. All four publish a new reading about every five minutes.
+
+| Source | Region | Access |
+|---|---|---|
+| ERCOT | Most of Texas | Open |
+| MISO | Parts of the Midwest and South | Open |
+| NYISO | New York, by zone | Open |
+| PJM | Parts of the Mid-Atlantic and Midwest, including Northern Virginia | Account and key |
+
+### Flow
+
+1. The collector is a Python program that checks each source for new readings. A small file for each source, called a reader, converts them to a common form: source, zone, time in UTC, and demand in megawatts.
+2. Apache Kafka is a waiting line for readings. If a later step stops, readings wait here and are processed when it starts again.
+3. Spark Structured Streaming is the part of Spark that processes data as it arrives. It removes repeated readings, accepts late ones, averages them by hour, and compares each hour with the usual range.
+4. Amazon DynamoDB is a database that AWS runs, so there is no server to maintain. It keeps the recent readings, the hourly averages, and any hours outside the usual range. Readings are grouped by zone and sorted by time, which makes it quick to find the latest one or the last day. Old readings are deleted from it automatically.
+5. The dashboard runs on the laptop. It shows demand now, the usual range, and the total known power of data centers in each region, separately for each kind of power figure.
+
+Two inputs come from the rest of the project:
+
+- The usual range for each hour comes from the history in EIA-930, one of the [planned sources](#planned-sources). It covers all four regions, so it is ready before a source is turned on.
+- The total power of data centers comes from the curated tables. It needs a table that assigns each county to a grid region.
+
+Spark also saves every reading to a `live` folder on the drive, which is copied to S3. That folder is the full history:
+
+- The database can be rebuilt from it.
+- Saved readings can be replayed through the same flow, to test it or to demonstrate it when a source is unavailable.
+- Amazon Athena can run SQL on the copy in S3.
+
+### Source Settings
+
+Every source has an entry in `config/live_sources.yaml`, and two settings control it. This is the entry for PJM:
+
+```yaml
+pjm:
+  collect: false          # true reads the source, false skips it
+  share: private          # private, presentation, or public
+  key: PJM_API_KEY        # name of the key in .env, left out for an open source
+  checks_per_minute: 1    # PJM allows non-members 6 requests a minute
+  terms: "Sharing needs PJM's permission"
+```
+
+The settings are separate because reading a source and sharing it are different permissions. `share` sets the widest audience for anything drawn from the source:
+
+| `share` | Private dashboard | Presentations and reports | This repository and its site |
+|---|---|---|---|
+| `private` | Yes | No | No |
+| `presentation` | Yes | Yes | No |
+| `public` | Yes | Yes | Yes |
+
+The dashboard and the chart export are both started for one audience, and they leave out every source that the audience may not see. This applies to totals as well, so a hidden source cannot be worked out from a sum. Only a dashboard started for the private audience shows every collected source. The readings themselves never enter the repository, whatever the setting.
+
+Turning on PJM takes four steps and no change to the code:
+
+1. Add the key to `.env`.
+2. Set `collect` to `true`.
+3. Run `make live-check SOURCE=pjm`, which reads the source once and confirms that the key works and the reading is valid.
+4. Restart the collector.
+
+`share` is raised later, if permission allows it. Three rules keep the settings safe:
+
+- A new source starts with `collect: false` and `share: private`.
+- A source that is turned on without its key stops the collector with an error that names the missing key.
+- A source that is turned off is listed as off, and never shown as zero demand.
+
+[ADR 8](decisions/0008-live-grid-demand.md) explains why the monitor is designed this way.
+
 ## Where Each Step Runs
 
 Data is kept in two places. An external drive connected to the laptop holds a copy for offline work and trial runs, and Amazon S3 holds a copy that AWS can read. No finished data is saved on the laptop's own disk.
 
-Each folder has one owner, which is the only place where it is changed. A sync command copies it from there to the other place:
+Each folder has one owner, which is the only place where it is changed. A sync command copies it from there to the other place. It runs on request, and as part of the command that runs every step:
 
 | Data | Changed on | Copied to |
 |---|---|---|
@@ -167,6 +256,7 @@ Each folder has one owner, which is the only place where it is changed. A sync c
 | Research files | Drive | S3 |
 | County boundaries and matched data centers | Drive | S3 |
 | Tables built by AWS Glue | S3 | Drive |
+| Live readings | Drive | S3 |
 | Trial results | Drive | Not copied |
 
 The steps run in these places:
@@ -179,6 +269,7 @@ The steps run in these places:
 | Trial runs of clean and build | Laptop, with Spark | Read the drive and write to a separate trial folder |
 | Check and notebook | Laptop | Query the files on the drive with DuckDB, a small database engine |
 | SQL queries | Amazon Athena | Reads S3 |
+| Live grid monitor | Laptop, with Kafka and Spark | Writes to the drive and to Amazon DynamoDB |
 
 A job has to pass its automated tests, which use a few made-up rows, and then a trial on real data before it can run on AWS. The only results kept in the repository are the charts and summary tables made by the notebook. [ADR 6](decisions/0006-data-on-a-drive-and-in-s3.md) explains why the data is stored this way.
 
@@ -193,6 +284,8 @@ These come from the sources themselves and affect any comparison made with the d
 - Jobs figures for a single industry are often withheld, because a county may have only one or two employers in it.
 - QCEW moved to revised industry codes in 2022. Employment in data processing and hosting, the category that covers data centers, jumps that January, so figures before and after are not directly comparable.
 - Connecticut replaced its counties with planning regions. Its figures are empty from 2022 for population and income, and from 2024 for jobs.
+- Live demand is measured slightly differently by each grid operator and by EIA, so a small gap from the usual range may come from the method.
+- Grid regions do not follow county lines, so a county served by two of them has to be assigned by an estimate.
 - Two Alaska counties were created by a split in 2019, and the sources report them separately only from 2020. Their figures are empty through 2019.
 
 ## Directory Layout
@@ -213,6 +306,7 @@ BigDataCenters/
 │   └── decisions/                # records of why the system is designed this way
 ├── config/
 │   ├── settings.yaml             # study period, sources, and industry codes
+│   ├── live_sources.yaml         # live sources: which are collected, and who may see them
 │   └── guardrails.yaml           # AWS cost and safety limits
 ├── src/dc_impact/                # the pipeline
 │   ├── config.py                 # reads the settings
@@ -231,12 +325,20 @@ BigDataCenters/
 │   │   ├── build_dim_county.py
 │   │   ├── build_dim_data_center.py
 │   │   └── build_county_month_panel.py
+│   ├── live/                     # live grid monitor
+│   │   ├── readers/              # one file per source, each producing the common reading
+│   │   ├── sources.py            # reads the source settings and applies the sharing limit
+│   │   ├── collect.py            # sends new readings to Kafka
+│   │   ├── process.py            # Spark job from Kafka to DynamoDB and the drive
+│   │   ├── replay.py             # sends saved readings through the flow again
+│   │   └── dashboard.py          # current demand by region
 │   ├── quality/                  # checks on the research files and the finished table
 │   └── analysis/                 # chart and table code used by the notebook
 ├── athena/
 │   ├── ddl/                      # table definitions
 │   └── queries/                  # saved SQL queries
 ├── infra/                        # scripts that set up, run, and limit AWS, and sync data
+│   ├── live/                     # starts Kafka on the laptop and creates the DynamoDB tables
 │   └── iam/                      # AWS permission policies
 ├── notebooks/                    # first look at the finished table
 ├── reports/                      # figures and tables made by the notebook
