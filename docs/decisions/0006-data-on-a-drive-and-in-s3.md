@@ -1,7 +1,7 @@
 # 6. Data on an External Drive and in S3
 
 - Status: Accepted
-- Date: 2026-12-30
+- Date: 2026-12-31
 
 ## Context
 
@@ -28,9 +28,9 @@ Keeping a copy in both places solves these problems but adds one. If the same fi
     | Live readings | Drive | S3 |
     | Trial results | Drive | Not copied |
 
-- Copy with one command. It stops with an error if the drive is not connected or if a folder it is about to copy is empty.
-- Run that command on request, and as part of every full pipeline run:
-    - Before the first step on AWS, copy the drive's folders to S3, so that AWS never builds from older files.
+- Copy with one command. It stops with an error if the drive is not connected, or if a folder is empty where it is owned but its copy is not. A folder that has never held data is skipped.
+- Run that command on request, and as part of every pipeline run, including one that starts again partway through:
+    - Before the first step on AWS, copy the folders that the AWS steps read to S3, so that AWS never builds from older files. Live readings are not among them.
     - After the last step on AWS, copy the new tables to the drive.
 - Never let the sync delete downloads or research files, because they may not be replaceable.
 - Replace a rebuilt table as a whole, once the new copy has fully arrived. Spark gives its files new names on every run, so adding new files to old ones would duplicate rows.

@@ -1,7 +1,7 @@
 # 4. Researched Opening Dates and Power
 
 - Status: Accepted
-- Date: 2026-12-30
+- Date: 2026-12-31
 
 ## Context
 

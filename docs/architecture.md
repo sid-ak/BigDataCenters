@@ -113,8 +113,10 @@ One command runs every cleaning and building step in order. It stops at the firs
 
 Some steps run on the laptop and others on AWS, so the same command also copies data between them:
 
-- Before the first step on AWS, it copies the drive's folders to S3. This happens even when a run starts again partway through, so AWS never builds from older files.
+- Before the first step on AWS, it copies the folders that the AWS steps read to S3. This happens even when a run starts again partway through, so AWS never builds from older files. Live readings are not among them, so the county table does not depend on the live monitor.
 - After the last step on AWS, it copies the new tables to the drive.
+
+[ADR 6](decisions/0006-data-on-a-drive-and-in-s3.md) explains the rules for copying.
 
 `county_month_panel` is the main output. It has 452,592 rows, which is 3,143 counties times 144 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
 
