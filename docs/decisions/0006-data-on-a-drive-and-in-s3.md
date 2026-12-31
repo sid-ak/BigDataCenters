@@ -25,9 +25,13 @@ Keeping a copy in both places solves these problems but adds one. If the same fi
     | Research files | Drive | S3 |
     | Clean tables built on the laptop | Drive | S3 |
     | Tables built on AWS | S3 | Drive |
+    | Live readings | Drive | S3 |
     | Trial results | Drive | Not copied |
 
-- Copy with one command, run on request. It stops with an error if the drive is not connected or if a folder it is about to copy is empty.
+- Copy with one command. It stops with an error if the drive is not connected or if a folder it is about to copy is empty.
+- Run that command on request, and as part of every full pipeline run:
+    - Before the first step on AWS, copy the drive's folders to S3, so that AWS never builds from older files.
+    - After the last step on AWS, copy the new tables to the drive.
 - Never let the sync delete downloads or research files, because they may not be replaceable.
 - Replace a rebuilt table as a whole, once the new copy has fully arrived. Spark gives its files new names on every run, so adding new files to old ones would duplicate rows.
 - Turn on versioning in S3, which keeps the earlier version of a file when a new one replaces it.
@@ -40,7 +44,7 @@ Keeping a copy in both places solves these problems but adds one. If the same fi
 
 - Research, trials, checks, and charts work offline. Downloads, syncing, AWS Glue, and Amazon Athena need an internet connection.
 - Trial runs cost nothing and cannot change the tables in S3.
-- New work exists in one place until the next sync, so a sync belongs at the end of each session.
+- New work done outside a pipeline run exists in one place until the next sync, so a sync belongs at the end of each session.
 - The two places match only after a sync. A chart drawn from the drive may be older than a query on S3.
 - Losing either place leaves a copy in the other. If the drive or the AWS account is no longer available, a second place has to be arranged for the research files, which cannot be downloaded again.
 - A trial on one year can miss a problem that appears only at full size. The limits in [ADR 2](0002-spark-on-aws-glue.md) bound the cost of finding it on AWS.

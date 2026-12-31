@@ -111,6 +111,11 @@ Building is divided by table. The clean tables are combined into three linked ta
 
 One command runs every cleaning and building step in order. It stops at the first failure, names the step that failed, and can start again from any step, because each step saves its result.
 
+Some steps run on the laptop and others on AWS, so the same command also copies data between them:
+
+- Before the first step on AWS, it copies the drive's folders to S3. This happens even when a run starts again partway through, so AWS never builds from older files.
+- After the last step on AWS, it copies the new tables to the drive.
+
 `county_month_panel` is the main output. It has 452,592 rows, which is 3,143 counties times 144 months. Every county appears in every month, even where a source has no figure, so a gap shows up as an empty value and not as a missing row.
 
 PeeringDB does not record when a data center opened or how much power it uses. Both have to be researched one data center at a time. The research is kept in two CSV files of its own, in a `research` folder:
@@ -121,6 +126,12 @@ PeeringDB does not record when a data center opened or how much power it uses. B
 Running the pipeline again adds newly listed sites, but never changes what has been researched. [ADR 4](decisions/0004-researched-dates-and-power.md) explains why the research is stored this way.
 
 For each county and month, `build_county_month_panel` adds up how many data centers are open and their total known power. It also counts the ones still missing a date or a power figure, so that a gap is not mistaken for zero.
+
+Sources report power in different ways, and the figures cannot be added together. Known power therefore has three separate totals:
+
+- Power for the whole site.
+- Power for the computers only.
+- Power where the source does not say which it means, so this total may mix the two.
 
 Every data center is included, whatever its size. The tables do not say which ones are large. That limit is a setting in the analysis, so changing it does not mean rebuilding the tables. [ADR 1](decisions/0001-county-and-month-comparison.md) explains how it is chosen.
 
@@ -148,7 +159,7 @@ The three curated tables are linked by `county_fips`, the five-digit county code
 The columns of `county_month_panel` fall into four groups:
 
 - Place and time: the county and the month.
-- Data centers: how many are open, their total known power, and how many are missing a date or a power figure.
+- Data centers: how many are open, their total known power for each kind of figure, and how many are missing a date or a power figure.
 - Outcomes: jobs, wages, and workplaces, for all industries and for the ones closest to data centers.
 - Background: population, income, and home value, used to find similar counties.
 
@@ -163,7 +174,7 @@ The county table describes the past. The live grid monitor answers a different q
 
 It is separate from the county table for two reasons. The study period ends in 2025, and electricity demand is measured for regions of the grid, not for counties. The monitor shows strain on the grid, but it cannot show that data centers caused it.
 
-![Four grid operators feed a collector. A settings file decides which sources are collected. Readings pass through Kafka and Spark into a DynamoDB database and are also saved to the drive. The database feeds a local dashboard and shared charts, and the settings file decides which sources a shared chart may include.](assets/live.svg)
+![Four grid operators feed a collector. A settings file decides which sources are collected. Readings pass through Kafka and Spark into a DynamoDB database and are also saved to the drive. The database feeds a private dashboard, which shows every collected source, and shared views, which show only the sources that the settings file permits.](assets/live.svg)
 
 ### Live Sources
 
@@ -182,7 +193,7 @@ Each source is a grid operator, the organization that balances electricity suppl
 2. Apache Kafka is a waiting line for readings. If a later step stops, readings wait here and are processed when it starts again.
 3. Spark Structured Streaming is the part of Spark that processes data as it arrives. It removes repeated readings, accepts late ones, averages them by hour, and compares each hour with the usual range.
 4. Amazon DynamoDB is a database that AWS runs, so there is no server to maintain. It keeps the recent readings, the hourly averages, and any hours outside the usual range. Readings are grouped by zone and sorted by time, which makes it quick to find the latest one or the last day. Old readings are deleted from it automatically.
-5. The dashboard runs on the laptop. It shows demand now, the usual range, and the total known power of data centers in each region.
+5. The dashboard runs on the laptop. It shows demand now, the usual range, and the total known power of data centers in each region, separately for each kind of power figure.
 
 Two inputs come from the rest of the project:
 
@@ -210,13 +221,13 @@ pjm:
 
 The settings are separate because reading a source and sharing it are different permissions. `share` sets the widest audience for anything drawn from the source:
 
-| `share` | Local dashboard | Presentations and reports | This repository and its site |
+| `share` | Private dashboard | Presentations and reports | This repository and its site |
 |---|---|---|---|
 | `private` | Yes | No | No |
 | `presentation` | Yes | Yes | No |
 | `public` | Yes | Yes | Yes |
 
-The dashboard and the chart export are both started for one audience, and they leave out every source that the audience may not see. This applies to totals as well, so a hidden source cannot be worked out from a sum. The readings themselves never enter the repository, whatever the setting.
+The dashboard and the chart export are both started for one audience, and they leave out every source that the audience may not see. This applies to totals as well, so a hidden source cannot be worked out from a sum. Only a dashboard started for the private audience shows every collected source. The readings themselves never enter the repository, whatever the setting.
 
 Turning on PJM takes four steps and no change to the code:
 
@@ -237,7 +248,7 @@ Turning on PJM takes four steps and no change to the code:
 
 Data is kept in two places. An external drive connected to the laptop holds a copy for offline work and trial runs, and Amazon S3 holds a copy that AWS can read. No finished data is saved on the laptop's own disk.
 
-Each folder has one owner, which is the only place where it is changed. A sync command copies it from there to the other place:
+Each folder has one owner, which is the only place where it is changed. A sync command copies it from there to the other place. It runs on request, and as part of the command that runs every step:
 
 | Data | Changed on | Copied to |
 |---|---|---|
