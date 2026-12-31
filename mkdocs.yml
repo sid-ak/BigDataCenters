@@ -16,8 +16,9 @@ site_dir: site
 
 theme:
   name: material
+  # Every section and subsection in the sidebar can be collapsed. Adding navigation.sections would
+  # keep the top-level ones open permanently, and navigation.expand would open them all at first.
   features:
-    - navigation.sections
     - navigation.footer
     - search.highlight
     - content.code.copy
